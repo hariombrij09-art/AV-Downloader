@@ -134,11 +134,20 @@ class MainActivity : AppCompatActivity() {
                     Color.rgb(35, 35, 45), 12
                 )
                 setOnClickListener {
-                    Toast.makeText(
-                        this@MainActivity,
-                        item,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    if (item == "🌐 Browser") {
+                        startActivity(
+                            android.content.Intent(
+                                this@MainActivity,
+                                BrowserActivity::class.java
+                            )
+                        )
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            item,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
 
