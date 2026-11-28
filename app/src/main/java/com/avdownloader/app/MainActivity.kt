@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
             setHintTextColor(grey)
             setTextColor(white)
             textSize = 15f
-            singleLine = true
+            setSingleLine(true)
             background = null
             setPadding(dp(5), dp(13), dp(5), dp(13))
         }
