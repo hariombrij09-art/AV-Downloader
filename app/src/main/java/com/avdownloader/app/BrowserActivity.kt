@@ -12,6 +12,11 @@ import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import android.app.DownloadManager
+import android.content.Context
+import android.os.Environment
+import android.webkit.URLUtil
+import android.widget.Toast
 
 class BrowserActivity : AppCompatActivity() {
 
@@ -102,6 +107,55 @@ class BrowserActivity : AppCompatActivity() {
             }
 
             webChromeClient = WebChromeClient()
+            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+
+                if (!url.startsWith("https://") &&
+                    !url.startsWith("http://")) {
+                    Toast.makeText(
+                        this@BrowserActivity,
+                        "यह Download Link समर्थित नहीं है",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                   return@setDownloadListener
+                }
+
+                val fileName = URLUtil.guessFileName(
+                    url,
+                    contentDisposition,
+                    mimeType
+                )
+
+                val request = DownloadManager.Request(
+                    android.net.Uri.parse(url)
+                )
+
+                request.setTitle(fileName)
+                request.setDescription("AV Downloader")
+                request.setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+
+                request.setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "AV Downloader/$fileName"
+                )
+
+                if (userAgent != null) {
+                    request.addRequestHeader("User-Agent", userAgent)
+                }
+
+                val manager = getSystemService(
+                    Context.DOWNLOAD_SERVICE
+                ) as DownloadManager
+
+                manager.enqueue(request)
+
+                Toast.makeText(
+                    this@BrowserActivity,
+                    "Download शुरू हो गया",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
         root.addView(
