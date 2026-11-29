@@ -274,11 +274,24 @@ class MainActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 setTextColor(if (index == 0) blue else grey)
                 setOnClickListener {
-                    Toast.makeText(
-                        this@MainActivity,
-                        item.substringAfter("\n"),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    when (item.substringAfter("\n")) {
+                        "Browser" -> {
+                            startActivity(
+                                android.content.Intent(
+                                    this@MainActivity,
+                                    BrowserActivity::class.java
+                                )
+                            )
+                        }
+
+                        else -> {
+                            Toast.makeText(
+                                this@MainActivity,
+                                item.substringAfter("\n"),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
                 }
             }
 
