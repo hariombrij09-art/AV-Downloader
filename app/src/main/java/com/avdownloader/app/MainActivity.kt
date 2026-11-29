@@ -1,3 +1,4 @@
+
 package com.avdownloader.app
 
 import android.os.Bundle
@@ -8,6 +9,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.*
+import android.content.Intent
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
@@ -17,24 +19,135 @@ class MainActivity : AppCompatActivity() {
     private val white = Color.WHITE
     private val grey = Color.LTGRAY
 
+    private lateinit var root: LinearLayout
+    private lateinit var content: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var bottom: LinearLayout
+
+    private var selectedTab = "Home"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         window.statusBarColor = black
         window.navigationBarColor = black
 
-        val root = LinearLayout(this).apply {
+        root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(black)
         }
 
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply {
+        scroll = ScrollView(this)
+
+        content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(18), dp(16), dp(20))
         }
 
-        // Header
+        scroll.addView(content)
+
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+        )
+
+        createBottomNavigation()
+        setContentView(root)
+
+        showTab("Home")
+    }
+
+    private fun createBottomNavigation() {
+
+        bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(6), 0, dp(6))
+            setBackgroundColor(Color.rgb(20, 20, 26))
+        }
+
+        root.addView(
+            bottom,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(65)
+            )
+        )
+
+        updateNavigation()
+    }
+
+    private fun updateNavigation() {
+
+        bottom.removeAllViews()
+
+        val navItems = listOf(
+            "⌂\nHome",
+            "🌐\nBrowser",
+            "⬇\nDownloads",
+            "▣\nLibrary",
+            "♡\nFavorites"
+        )
+
+        navItems.forEach { item ->
+
+            val name = item.substringAfter("\n")
+
+            val nav = TextView(this).apply {
+                text = item
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(
+                    if (selectedTab == name) blue else grey
+                )
+
+                setOnClickListener {
+                    if (name == "Browser") {
+                        startActivity(
+                            Intent(
+                                this@MainActivity,
+                                BrowserActivity::class.java
+                            )
+                        )
+                    } else {
+                        showTab(name)
+                    }
+                }
+            }
+
+            bottom.addView(
+                nav,
+                LinearLayout.LayoutParams(
+                    0,
+                    dp(53),
+                    1f
+                )
+            )
+        }
+    }
+
+    private fun showTab(tab: String) {
+
+        selectedTab = tab
+        content.removeAllViews()
+
+        when (tab) {
+            "Home" -> showHome()
+            "Downloads" -> showDownloads()
+            "Library" -> showLibrary()
+            "Favorites" -> showFavorites()
+        }
+
+        updateNavigation()
+        scroll.scrollTo(0, 0)
+    }
+
+    private fun showHome() {
+
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -59,14 +172,24 @@ class MainActivity : AppCompatActivity() {
             textSize = 27f
             setTextColor(white)
             gravity = Gravity.CENTER
+            setOnClickListener {
+                Toast.makeText(
+                    this@MainActivity,
+                    "Settings",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
         }
 
         header.addView(logo)
         header.addView(appName)
+
         header.addView(
             settings,
             LinearLayout.LayoutParams(
-                0, dp(45), 1f
+                0,
+                dp(45),
+                1f
             ).apply {
                 gravity = Gravity.END
             }
@@ -75,12 +198,14 @@ class MainActivity : AppCompatActivity() {
         content.addView(header)
         content.addView(space(20))
 
-        // Search Bar
         val searchBox = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(Color.rgb(35, 35, 43), 14)
+            background = rounded(
+                Color.rgb(35, 35, 43),
+                14
+            )
         }
 
         val search = EditText(this).apply {
@@ -104,11 +229,10 @@ class MainActivity : AppCompatActivity() {
             search,
             LinearLayout.LayoutParams(0, dp(52), 1f)
         )
-        searchBox.addView(searchButton)
 
+        searchBox.addView(searchButton)
         content.addView(searchBox)
 
-        // Quick Websites
         content.addView(space(22))
         addHeading(content, "Quick Access")
 
@@ -124,19 +248,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         websites.forEach { item ->
+
             val chip = TextView(this).apply {
                 text = item
                 textSize = 13f
                 setTextColor(white)
                 gravity = Gravity.CENTER
-                setPadding(dp(12), dp(13), dp(12), dp(13))
+                setPadding(dp(8), dp(13), dp(8), dp(13))
                 background = rounded(
-                    Color.rgb(35, 35, 45), 12
+                    Color.rgb(35, 35, 45),
+                    12
                 )
+
                 setOnClickListener {
                     if (item == "🌐 Browser") {
                         startActivity(
-                            android.content.Intent(
+                            Intent(
                                 this@MainActivity,
                                 BrowserActivity::class.java
                             )
@@ -154,7 +281,9 @@ class MainActivity : AppCompatActivity() {
             websiteRow.addView(
                 chip,
                 LinearLayout.LayoutParams(
-                    0, dp(48), 1f
+                    0,
+                    dp(48),
+                    1f
                 ).apply {
                     setMargins(dp(3), 0, dp(3), 0)
                 }
@@ -163,7 +292,6 @@ class MainActivity : AppCompatActivity() {
 
         content.addView(websiteRow)
 
-        // Categories
         content.addView(space(25))
         addHeading(content, "Explore Categories")
 
@@ -178,6 +306,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         categories.forEach { item ->
+
             val card = TextView(this).apply {
                 text = item
                 textSize = 14f
@@ -185,15 +314,30 @@ class MainActivity : AppCompatActivity() {
                 setTextColor(white)
                 gravity = Gravity.CENTER
                 background = rounded(
-                    Color.rgb(24, 45, 75), 12
+                    Color.rgb(24, 45, 75),
+                    12
                 )
                 setPadding(dp(8), dp(15), dp(8), dp(15))
+
+                setOnClickListener {
+                    if (item.contains("Downloads")) {
+                        showTab("Downloads")
+                    } else {
+                        Toast.makeText(
+                            this@MainActivity,
+                            item,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
 
             categoryRow.addView(
                 card,
                 LinearLayout.LayoutParams(
-                    0, dp(65), 1f
+                    0,
+                    dp(65),
+                    1f
                 ).apply {
                     setMargins(dp(3), 0, dp(3), 0)
                 }
@@ -202,7 +346,6 @@ class MainActivity : AppCompatActivity() {
 
         content.addView(categoryRow)
 
-        // Trending Section
         content.addView(space(27))
         addHeading(content, "Trending Videos")
 
@@ -212,7 +355,8 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setTextColor(white)
             background = rounded(
-                Color.rgb(30, 30, 38), 16
+                Color.rgb(30, 30, 38),
+                16
             )
             setPadding(dp(15), dp(35), dp(15), dp(35))
         }
@@ -225,7 +369,6 @@ class MainActivity : AppCompatActivity() {
             )
         )
 
-        // Favorites
         content.addView(space(25))
         addHeading(content, "Your Favorites")
 
@@ -236,81 +379,83 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setPadding(dp(10), dp(20), dp(10), dp(20))
             background = rounded(
-                Color.rgb(30, 30, 38), 12
+                Color.rgb(30, 30, 38),
+                12
             )
+
+            setOnClickListener {
+                showTab("Favorites")
+            }
         }
 
         content.addView(favorites)
+    }
 
-        scroll.addView(content)
+    private fun showDownloads() {
+        addPageHeading("Downloads", "⬇")
 
-        root.addView(
-            scroll,
+        val message = "यहाँ आपकी डाउनलोड फाइलें दिखाई देंगी।"
+
+        addPlaceholder(message)
+    }
+
+    private fun showLibrary() {
+        addPageHeading("Library", "▣")
+
+        addPlaceholder(
+            "आपकी Video, Music और Other Files यहाँ मिलेंगी।"
+        )
+    }
+
+    private fun showFavorites() {
+        addPageHeading("Favorites", "♡")
+
+        addPlaceholder(
+            "आपके पसंदीदा वीडियो और ऑडियो यहाँ दिखाई देंगे।"
+        )
+    }
+
+    private fun addPageHeading(title: String, symbol: String) {
+
+        val heading = TextView(this).apply {
+            text = "$symbol  $title"
+            textSize = 25f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(white)
+        }
+
+        content.addView(heading)
+        content.addView(space(20))
+    }
+
+    private fun addPlaceholder(message: String) {
+
+        val box = TextView(this).apply {
+            text = message
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(grey)
+            setPadding(dp(15), dp(35), dp(15), dp(35))
+            background = rounded(
+                Color.rgb(30, 30, 38),
+                16
+            )
+        }
+
+        content.addView(
+            box,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                0, 1f
+                dp(160)
             )
         )
-
-        // Bottom Navigation
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
-            setBackgroundColor(Color.rgb(20, 20, 26))
-        }
-
-        val navItems = listOf(
-            "⌂\nHome",
-            "🌐\nBrowser",
-            "⬇\nDownloads",
-            "▣\nLibrary"
-        )
-
-        navItems.forEachIndexed { index, item ->
-            val nav = TextView(this).apply {
-                text = item
-                textSize = 13f
-                gravity = Gravity.CENTER
-                setTextColor(if (index == 0) blue else grey)
-                setOnClickListener {
-                    when (item.substringAfter("\n")) {
-                        "Browser" -> {
-                            startActivity(
-                                android.content.Intent(
-                                    this@MainActivity,
-                                    BrowserActivity::class.java
-                                )
-                            )
-                        }
-
-                        else -> {
-                            Toast.makeText(
-                                this@MainActivity,
-                                item.substringAfter("\n"),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                    }
-                }
-            }
-
-            bottom.addView(
-                nav,
-                LinearLayout.LayoutParams(
-                    0, dp(55), 1f
-                )
-            )
-        }
-
-        root.addView(bottom)
-        setContentView(root)
     }
 
     private fun addHeading(
         parent: LinearLayout,
         text: String
     ) {
+
         val heading = TextView(this).apply {
             this.text = text
             textSize = 19f
@@ -325,7 +470,8 @@ class MainActivity : AppCompatActivity() {
     private fun space(height: Int): View {
         return View(this).apply {
             layoutParams = LinearLayout.LayoutParams(
-                1, dp(height)
+                1,
+                dp(height)
             )
         }
     }
@@ -334,6 +480,7 @@ class MainActivity : AppCompatActivity() {
         color: Int,
         radius: Int
     ): GradientDrawable {
+
         return GradientDrawable().apply {
             setColor(color)
             cornerRadius = dp(radius).toFloat()
@@ -341,6 +488,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
+        return (
+            value * resources.displayMetrics.density
+        ).toInt()
     }
 }
