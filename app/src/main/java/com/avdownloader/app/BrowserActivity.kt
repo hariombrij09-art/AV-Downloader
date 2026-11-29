@@ -1,3 +1,4 @@
+
 package com.avdownloader.app
 
 import android.os.Bundle
@@ -16,7 +17,6 @@ import android.app.DownloadManager
 import android.content.Context
 import android.os.Environment
 import android.webkit.URLUtil
-import android.widget.Toast
 
 class BrowserActivity : AppCompatActivity() {
 
@@ -78,7 +78,6 @@ class BrowserActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(0, dp(48), 1f)
         )
         addressRow.addView(go)
-
         root.addView(addressRow)
 
         // WebView
@@ -88,6 +87,7 @@ class BrowserActivity : AppCompatActivity() {
             settings.loadsImagesAutomatically = true
 
             webViewClient = object : WebViewClient() {
+
                 override fun onPageStarted(
                     view: WebView?,
                     url: String?,
@@ -107,16 +107,20 @@ class BrowserActivity : AppCompatActivity() {
             }
 
             webChromeClient = WebChromeClient()
-            setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+
+            setDownloadListener {
+                url, userAgent, contentDisposition, mimeType, _ ->
 
                 if (!url.startsWith("https://") &&
                     !url.startsWith("http://")) {
+
                     Toast.makeText(
                         this@BrowserActivity,
                         "यह Download Link समर्थित नहीं है",
                         Toast.LENGTH_SHORT
                     ).show()
-                   return@setDownloadListener
+
+                    return@setDownloadListener
                 }
 
                 val fileName = URLUtil.guessFileName(
@@ -126,7 +130,7 @@ class BrowserActivity : AppCompatActivity() {
                 )
 
                 val request = DownloadManager.Request(
-                    android.net.Uri.parse(url)
+                    Uri.parse(url)
                 )
 
                 request.setTitle(fileName)
@@ -167,11 +171,11 @@ class BrowserActivity : AppCompatActivity() {
             )
         )
 
-        // Navigation Bar
+        // Browser Controls
         val navigation = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(0, dp(5), 0, dp(5))
             setBackgroundColor(Color.rgb(22, 22, 29))
         }
 
@@ -183,6 +187,7 @@ class BrowserActivity : AppCompatActivity() {
         )
 
         buttons.forEach { (label, action) ->
+
             val button = TextView(this).apply {
                 text = label
                 textSize = 25f
@@ -193,18 +198,82 @@ class BrowserActivity : AppCompatActivity() {
 
             navigation.addView(
                 button,
-                LinearLayout.LayoutParams(0, dp(48), 1f)
+                LinearLayout.LayoutParams(0, dp(45), 1f)
             )
         }
 
         root.addView(navigation)
 
+        // App Bottom Navigation
+        val appNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(4), 0, dp(4))
+            setBackgroundColor(Color.rgb(20, 20, 26))
+        }
+
+        val navItems = listOf(
+            "⌂\nHome",
+            "🌐\nBrowser",
+            "⬇\nDownloads",
+            "▣\nLibrary",
+            "♡\nFavorites"
+        )
+
+        navItems.forEach { item ->
+
+            val name = item.substringAfter("\n")
+
+            val tab = TextView(this).apply {
+                text = item
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(
+                    if (name == "Browser") blue else Color.LTGRAY
+                )
+
+                setOnClickListener {
+                    if (name != "Browser") {
+                        openMainTab(name)
+                    }
+                }
+            }
+
+            appNavigation.addView(
+                tab,
+                LinearLayout.LayoutParams(
+                    0,
+                    dp(52),
+                    1f
+                )
+            )
+        }
+
+        root.addView(appNavigation)
+
         setContentView(root)
 
-        webView.loadUrl("https://www.google.com")
+        // पहली बार Browser खुलने पर Google खोलें
+        if (savedInstanceState == null) {
+            webView.loadUrl("https://www.google.com")
+        }
+    }
+
+    private fun openMainTab(tab: String) {
+
+        val intent = Intent(
+            this,
+            MainActivity::class.java
+        )
+
+        intent.putExtra("open_tab", tab)
+        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+
+        startActivity(intent)
     }
 
     private fun loadAddress() {
+
         var address = addressBar.text.toString().trim()
 
         if (address.isEmpty()) return
@@ -228,6 +297,7 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     override fun onBackPressed() {
+
         if (::webView.isInitialized && webView.canGoBack()) {
             webView.goBack()
         } else {
