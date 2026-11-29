@@ -44,7 +44,7 @@ class BrowserActivity : AppCompatActivity() {
             setHintTextColor(Color.LTGRAY)
             setTextColor(Color.WHITE)
             textSize = 14f
-            singleLine = true
+            setSingleLine(true)
             setPadding(dp(12), 0, dp(12), 0)
             setBackgroundColor(Color.rgb(38, 38, 48))
             imeOptions = EditorInfo.IME_ACTION_GO
