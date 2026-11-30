@@ -606,7 +606,6 @@ private fun closeTab(index: Int) {
         activeTabIndex = minOf(index, tabs.lastIndex)
     }
 
-    // Browser को तभी अपडेट करें जब टैब-विंडो खुली न हो
     if (!isTabSwitcherOpen) {
         showActiveTab()
     }
