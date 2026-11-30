@@ -490,8 +490,12 @@ private fun showTabsList() {
 
             setOnClickListener {
                 val index = tabs.indexOf(tab)
-                closeTab(index)
-                dialog.dismiss()
+
+                if (index >= 0) {
+                    closeTab(index)
+                    dialog.dismiss()
+                    showTabsList()
+                }
             }
         }
 
