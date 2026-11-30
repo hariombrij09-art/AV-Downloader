@@ -426,11 +426,13 @@ class MainActivity : AppCompatActivity() {
             )
             setOnClickListener {
 
-                Toast.makeText(
-                    this@MainActivity,
-                    "$category की फाइलें जल्द दिखाई जाएँगी",
-                    Toast.LENGTH_SHORT
-               ).show()
+                val selectedCategory = when {
+                    category.contains("Video") -> "Video"
+                    category.contains("Audio") -> "Audio"
+                    else -> "Other Files"
+                }
+
+                showDownloadCategory(selectedCategory)
             }
         }
 
@@ -445,6 +447,28 @@ class MainActivity : AppCompatActivity() {
         )
     }
 }
+    private fun showDownloadCategory(category: String) {
+
+    content.removeAllViews()
+
+    addPageHeading(category, "⬇")
+
+    val message = TextView(this).apply {
+        text = "अभी कोई फाइल नहीं है"
+        textSize = 16f
+        setTextColor(white)
+        gravity = Gravity.CENTER
+        setPadding(dp(20), dp(40), dp(20), dp(40))
+    }
+
+    content.addView(
+        message,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    )
+    }
 
     private fun showLibrary() {
         addPageHeading("Library", "▣")
