@@ -13,6 +13,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
