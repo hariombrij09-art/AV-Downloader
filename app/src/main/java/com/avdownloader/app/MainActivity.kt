@@ -402,9 +402,41 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showDownloads() {
-        addPageHeading("Downloads", "⬇")
-        addPlaceholder("यहाँ आपकी डाउनलोड फाइलें दिखाई देंगी।")
+
+    addPageHeading("Downloads", "⬇")
+
+    val categories = listOf(
+        "🎬  Video",
+        "🎵  Audio",
+        "📁  Other Files"
+    )
+
+    categories.forEach { category ->
+
+        val card = TextView(this).apply {
+            text = "$category\n\nअभी कोई फाइल नहीं है"
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(white)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(18))
+            background = rounded(
+                Color.rgb(30, 35, 48),
+                14
+            )
+        }
+
+        content.addView(
+            card,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(105)
+            ).apply {
+                setMargins(0, 0, 0, dp(14))
+            }
+        )
     }
+}
 
     private fun showLibrary() {
         addPageHeading("Library", "▣")
