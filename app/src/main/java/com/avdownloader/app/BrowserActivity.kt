@@ -4,6 +4,7 @@ package com.avdownloader.app
 import android.os.Bundle
 import android.graphics.Color
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.content.Intent
@@ -12,19 +13,33 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.WebChromeClient
 import android.widget.*
-import androidx.appcompat.app.AppCompatActivity
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Context
 import android.os.Environment
 import android.webkit.URLUtil
+import android.widget.FrameLayout
 
 class BrowserActivity : AppCompatActivity() {
 
-    private lateinit var webView: WebView
     private lateinit var addressBar: EditText
+    private lateinit var webContainer: FrameLayout
+    private lateinit var tabCounter: TextView
 
     private val blue = Color.rgb(22, 139, 255)
     private val black = Color.rgb(10, 10, 14)
+
+    private class BrowserTab(
+        val webView: WebView,
+        var title: String = "New Tab",
+        var url: String = "https://www.google.com"
+    )
+
+    private val tabs = mutableListOf<BrowserTab>()
+    private var activeTabIndex = 0
+
+    private val activeTab: BrowserTab?
+        get() = tabs.getOrNull(activeTabIndex)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,90 +95,64 @@ class BrowserActivity : AppCompatActivity() {
         addressRow.addView(go)
         root.addView(addressRow)
 
-        // WebView
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.loadsImagesAutomatically = true
+        // Tabs Bar
+        val tabsBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            setBackgroundColor(Color.rgb(25, 25, 33))
+        }
 
-            webViewClient = object : WebViewClient() {
-
-                override fun onPageStarted(
-                    view: WebView?,
-                    url: String?,
-                    favicon: android.graphics.Bitmap?
-                ) {
-                    super.onPageStarted(view, url, favicon)
-                    addressBar.setText(url ?: "")
-                }
-
-                override fun onPageFinished(
-                    view: WebView?,
-                    url: String?
-                ) {
-                    super.onPageFinished(view, url)
-                    addressBar.setText(url ?: "")
-                }
-            }
-
-            webChromeClient = WebChromeClient()
-
-            setDownloadListener {
-                url, userAgent, contentDisposition, mimeType, _ ->
-
-                if (!url.startsWith("https://") &&
-                    !url.startsWith("http://")) {
-
-                    Toast.makeText(
-                        this@BrowserActivity,
-                        "यह Download Link समर्थित नहीं है",
-                        Toast.LENGTH_SHORT
-                    ).show()
-
-                    return@setDownloadListener
-                }
-
-                val fileName = URLUtil.guessFileName(
-                    url,
-                    contentDisposition,
-                    mimeType
-                )
-
-                val request = DownloadManager.Request(
-                    Uri.parse(url)
-                )
-
-                request.setTitle(fileName)
-                request.setDescription("AV Downloader")
-                request.setNotificationVisibility(
-                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
-                )
-
-                request.setDestinationInExternalPublicDir(
-                    Environment.DIRECTORY_DOWNLOADS,
-                    "AV Downloader/$fileName"
-                )
-
-                if (userAgent != null) {
-                    request.addRequestHeader("User-Agent", userAgent)
-                }
-
-                val manager = getSystemService(
-                    Context.DOWNLOAD_SERVICE
-                ) as DownloadManager
-
-                manager.enqueue(request)
-
-                Toast.makeText(
-                    this@BrowserActivity,
-                    "Download शुरू हो गया",
-                    Toast.LENGTH_SHORT
-                ).show()
+        val newTabButton = TextView(this).apply {
+            text = "＋"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(blue)
+            setOnClickListener {
+                createNewTab()
             }
         }
 
+        tabsBar.addView(
+            newTabButton,
+            LinearLayout.LayoutParams(dp(55), dp(42))
+        )
+
+        tabCounter = TextView(this).apply {
+            text = "1"
+            textSize = 16f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(
+                Color.rgb(48, 48, 58),
+                10
+            )
+            setOnClickListener {
+                showTabsList()
+            }
+        }
+
+        tabsBar.addView(
+            tabCounter,
+            LinearLayout.LayoutParams(dp(42), dp(36))
+        )
+
+        val tabsLabel = TextView(this).apply {
+            text = "  Open Tabs"
+            textSize = 13f
+            setTextColor(Color.LTGRAY)
+        }
+
+        tabsBar.addView(tabsLabel)
+        root.addView(tabsBar)
+
+        // WebView Container
+        webContainer = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+        }
+
         root.addView(
-            webView,
+            webContainer,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
@@ -180,10 +169,24 @@ class BrowserActivity : AppCompatActivity() {
         }
 
         val buttons = listOf(
-            "←" to { if (webView.canGoBack()) webView.goBack() },
-            "→" to { if (webView.canGoForward()) webView.goForward() },
-            "↻" to { webView.reload() },
-            "⌂" to { webView.loadUrl("https://www.google.com") }
+            "←" to {
+                activeTab?.webView?.let {
+                    if (it.canGoBack()) it.goBack()
+                }
+            },
+            "→" to {
+                activeTab?.webView?.let {
+                    if (it.canGoForward()) it.goForward()
+                }
+            },
+            "↻" to {
+                activeTab?.webView?.reload()
+            },
+            "⌂" to {
+                activeTab?.webView?.loadUrl(
+                    "https://www.google.com"
+                )
+            }
         )
 
         buttons.forEach { (label, action) ->
@@ -253,12 +256,273 @@ class BrowserActivity : AppCompatActivity() {
 
         setContentView(root)
 
-        // पहली बार Browser खुलने पर Google खोलें
-        if (savedInstanceState == null) {
-            webView.loadUrl("https://www.google.com")
-        }
+        // पहला टैब
+        createNewTab()
     }
 
+    // नया टैब बनाना
+    private fun createNewTab() {
+
+        val webView = WebView(this)
+
+        val tab = BrowserTab(webView)
+
+        webView.settings.javaScriptEnabled = true
+        webView.settings.domStorageEnabled = true
+        webView.settings.loadsImagesAutomatically = true
+
+        webView.webViewClient = object : WebViewClient() {
+
+            override fun onPageStarted(
+                view: WebView?,
+                url: String?,
+                favicon: android.graphics.Bitmap?
+            ) {
+                super.onPageStarted(view, url, favicon)
+
+                if (tabs.getOrNull(activeTabIndex) === tab) {
+                    addressBar.setText(url ?: "")
+                }
+
+                if (url != null) {
+                    tab.url = url
+                }
+            }
+
+            override fun onPageFinished(
+                view: WebView?,
+                url: String?
+            ) {
+                super.onPageFinished(view, url)
+
+                if (url != null) {
+                    tab.url = url
+
+                    if (tabs.getOrNull(activeTabIndex) === tab) {
+                        addressBar.setText(url)
+                    }
+                }
+            }
+        }
+
+        webView.webChromeClient = object : WebChromeClient() {
+
+            override fun onReceivedTitle(
+                view: WebView?,
+                title: String?
+            ) {
+                super.onReceivedTitle(view, title)
+
+                if (!title.isNullOrBlank()) {
+                    tab.title = title
+                }
+            }
+        }
+
+        // Download Listener
+        webView.setDownloadListener {
+            url, userAgent, contentDisposition, mimeType, _ ->
+
+            if (!url.startsWith("https://") &&
+                !url.startsWith("http://")) {
+
+                Toast.makeText(
+                    this@BrowserActivity,
+                    "यह Download Link समर्थित नहीं है",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                return@setDownloadListener
+            }
+
+            val fileName = URLUtil.guessFileName(
+                url,
+                contentDisposition,
+                mimeType
+            )
+
+            val request = DownloadManager.Request(
+                Uri.parse(url)
+            )
+
+            request.setTitle(fileName)
+            request.setDescription("AV Downloader")
+            request.setNotificationVisibility(
+                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+            )
+
+            request.setDestinationInExternalPublicDir(
+                Environment.DIRECTORY_DOWNLOADS,
+                "AV Downloader/$fileName"
+            )
+
+            if (userAgent != null) {
+                request.addRequestHeader("User-Agent", userAgent)
+            }
+
+            val manager = getSystemService(
+                Context.DOWNLOAD_SERVICE
+            ) as DownloadManager
+
+            manager.enqueue(request)
+
+            Toast.makeText(
+                this@BrowserActivity,
+                "Download शुरू हो गया",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+
+        tabs.add(tab)
+        activeTabIndex = tabs.lastIndex
+
+        showActiveTab()
+
+        webView.loadUrl("https://www.google.com")
+    }
+
+    // सक्रिय टैब दिखाना
+    private fun showActiveTab() {
+
+        val tab = activeTab ?: return
+
+        (tab.webView.parent as? ViewGroup)?.removeView(tab.webView)
+
+        webContainer.removeAllViews()
+
+        webContainer.addView(
+            tab.webView,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+
+        addressBar.setText(tab.url)
+
+        updateTabCounter()
+    }
+
+    // टैब की संख्या अपडेट करना
+    private fun updateTabCounter() {
+        tabCounter.text = tabs.size.toString()
+    }
+
+    // सभी टैब की सूची
+    private fun showTabsList() {
+
+        if (tabs.isEmpty()) return
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Open Tabs (${tabs.size})")
+            .create()
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+
+        val scroll = ScrollView(this)
+        scroll.addView(list)
+
+        tabs.toList().forEach { tab ->
+
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }
+
+            val title = TextView(this).apply {
+                text = "${tab.title}\n${tab.url}"
+                textSize = 12f
+                setTextColor(Color.WHITE)
+                maxLines = 2
+            }
+
+            row.addView(
+                title,
+                LinearLayout.LayoutParams(0, dp(55), 1f)
+            )
+
+            val close = TextView(this).apply {
+                text = "×"
+                textSize = 25f
+                gravity = Gravity.CENTER
+                setTextColor(Color.RED)
+                setOnClickListener {
+                    val index = tabs.indexOf(tab)
+
+                    closeTab(index)
+                    dialog.dismiss()
+                }
+            }
+
+            row.addView(
+                close,
+                LinearLayout.LayoutParams(dp(45), dp(45))
+            )
+
+            row.setOnClickListener {
+                val index = tabs.indexOf(tab)
+
+                if (index >= 0) {
+                    activeTabIndex = index
+                    showActiveTab()
+                }
+
+                dialog.dismiss()
+            }
+
+            list.addView(row)
+
+            val divider = View(this).apply {
+                setBackgroundColor(Color.DKGRAY)
+            }
+
+            list.addView(
+                divider,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                )
+            )
+        }
+
+        dialog.setView(scroll)
+        dialog.show()
+    }
+
+    // टैब बंद करना
+    private fun closeTab(index: Int) {
+
+        if (index !in tabs.indices) return
+
+        val closingTab = tabs[index]
+
+        webContainer.removeView(closingTab.webView)
+
+        closingTab.webView.stopLoading()
+        closingTab.webView.removeAllViews()
+        closingTab.webView.destroy()
+
+        tabs.removeAt(index)
+
+        if (tabs.isEmpty()) {
+            createNewTab()
+            return
+        }
+
+        if (index < activeTabIndex) {
+            activeTabIndex--
+        } else if (index == activeTabIndex) {
+            activeTabIndex = minOf(index, tabs.lastIndex)
+        }
+
+        showActiveTab()
+    }
+
+    // Browser से MainActivity पर जाना
     private fun openMainTab(tab: String) {
 
         val intent = Intent(
@@ -272,6 +536,7 @@ class BrowserActivity : AppCompatActivity() {
         startActivity(intent)
     }
 
+    // Address Bar से वेबसाइट खोलना
     private fun loadAddress() {
 
         var address = addressBar.text.toString().trim()
@@ -292,16 +557,50 @@ class BrowserActivity : AppCompatActivity() {
 
         if (address.startsWith("https://") ||
             address.startsWith("http://")) {
-            webView.loadUrl(address)
+
+            activeTab?.let {
+                it.url = address
+                it.webView.loadUrl(address)
+            }
         }
     }
 
     override fun onBackPressed() {
 
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
+        val currentWebView = activeTab?.webView
+
+        if (currentWebView != null &&
+            currentWebView.canGoBack()) {
+
+            currentWebView.goBack()
+
         } else {
             super.onBackPressed()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+
+        if (isFinishing) {
+            tabs.forEach {
+                it.webView.stopLoading()
+                it.webView.removeAllViews()
+                it.webView.destroy()
+            }
+
+            tabs.clear()
+        }
+    }
+
+    private fun rounded(
+        color: Int,
+        radius: Int
+    ): android.graphics.drawable.GradientDrawable {
+
+        return android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
         }
     }
 
