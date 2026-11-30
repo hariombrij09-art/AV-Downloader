@@ -410,9 +410,7 @@ class BrowserActivity : AppCompatActivity() {
         tabCounter.text = tabs.size.toString()
     }
 
-    
-// सभी टैब की Preview Grid
-
+    // सभी टैब की Preview Grid
 private fun showTabsList() {
 
     if (tabs.isEmpty()) return
@@ -431,7 +429,11 @@ private fun showTabsList() {
     scroll.addView(grid)
 
     dialog.setView(scroll)
+    dialog.setOnDismissListener {
+    isTabSwitcherOpen = false
+    }
     dialog.show()
+    isTabSwitcherOpen = true
 
     // टैब कार्ड को उसी विंडो में अपडेट करना
     fun refreshTabs() {
