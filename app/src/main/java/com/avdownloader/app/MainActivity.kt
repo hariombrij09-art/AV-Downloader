@@ -58,7 +58,26 @@ class MainActivity : AppCompatActivity() {
         createBottomNavigation()
         setContentView(root)
 
-        showTab("Home")
+        val initialTab = intent.getStringExtra("open_tab") ?: "Home"
+        showTab(initialTab)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+
+        val tab = intent.getStringExtra("open_tab") ?: "Home"
+        showTab(tab)
+    }
+
+    private fun openBrowser() {
+        val intent = Intent(
+            this,
+            BrowserActivity::class.java
+        )
+
+        intent.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        startActivity(intent)
     }
 
     private fun createBottomNavigation() {
@@ -107,12 +126,7 @@ class MainActivity : AppCompatActivity() {
 
                 setOnClickListener {
                     if (name == "Browser") {
-                        startActivity(
-                            Intent(
-                                this@MainActivity,
-                                BrowserActivity::class.java
-                            )
-                        )
+                        openBrowser()
                     } else {
                         showTab(name)
                     }
@@ -140,6 +154,7 @@ class MainActivity : AppCompatActivity() {
             "Downloads" -> showDownloads()
             "Library" -> showLibrary()
             "Favorites" -> showFavorites()
+            else -> showHome()
         }
 
         updateNavigation()
@@ -262,12 +277,7 @@ class MainActivity : AppCompatActivity() {
 
                 setOnClickListener {
                     if (item == "🌐 Browser") {
-                        startActivity(
-                            Intent(
-                                this@MainActivity,
-                                BrowserActivity::class.java
-                            )
-                        )
+                        openBrowser()
                     } else {
                         Toast.makeText(
                             this@MainActivity,
@@ -393,15 +403,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showDownloads() {
         addPageHeading("Downloads", "⬇")
-
-        val message = "यहाँ आपकी डाउनलोड फाइलें दिखाई देंगी।"
-
-        addPlaceholder(message)
+        addPlaceholder("यहाँ आपकी डाउनलोड फाइलें दिखाई देंगी।")
     }
 
     private fun showLibrary() {
         addPageHeading("Library", "▣")
-
         addPlaceholder(
             "आपकी Video, Music और Other Files यहाँ मिलेंगी।"
         )
@@ -409,7 +415,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun showFavorites() {
         addPageHeading("Favorites", "♡")
-
         addPlaceholder(
             "आपके पसंदीदा वीडियो और ऑडियो यहाँ दिखाई देंगे।"
         )
