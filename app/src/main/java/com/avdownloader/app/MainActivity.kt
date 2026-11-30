@@ -451,7 +451,7 @@ class MainActivity : AppCompatActivity() {
 
     content.removeAllViews()
 
-    addPageHeading(category, "⬇")
+    addPageHeading("Downloads  ‹  $category", "⬇")
 
     val message = TextView(this).apply {
         text = "अभी कोई फाइल नहीं है"
