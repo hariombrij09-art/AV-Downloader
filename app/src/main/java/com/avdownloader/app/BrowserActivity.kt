@@ -410,7 +410,7 @@ class BrowserActivity : AppCompatActivity() {
     }
 
     
-// सभी टैब की Preview सूची
+// सभी टैब की Preview Grid
 
 private fun showTabsList() {
 
@@ -426,149 +426,156 @@ private fun showTabsList() {
         setBackgroundColor(Color.rgb(18, 18, 24))
     }
 
-    tabs.toList().forEach { tab ->
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(7), dp(7), dp(7), dp(7))
-            background = rounded(
-                if (tab === activeTab) {
-                    Color.rgb(38, 65, 95)
-                } else {
-                    Color.rgb(42, 42, 52)
-                },
-                12
-            )
-        }
-
-        // Preview और Close Button
-        val previewFrame = FrameLayout(this)
-
-        val preview = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(Color.rgb(55, 55, 65))
-        }
-
-        try {
-            val webView = tab.webView
-
-            if (webView.width > 0 && webView.height > 0) {
-
-                val bitmap = android.graphics.Bitmap.createBitmap(
-                    360,
-                    220,
-                    android.graphics.Bitmap.Config.ARGB_8888
-                )
-
-                val canvas = android.graphics.Canvas(bitmap)
-
-                canvas.scale(
-                    360f / webView.width,
-                    220f / webView.height
-                )
-
-                webView.draw(canvas)
-                preview.setImageBitmap(bitmap)
-            }
-        } catch (_: Exception) {
-        }
-
-        previewFrame.addView(
-            preview,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(115)
-            )
-        )
-
-        val close = TextView(this).apply {
-            text = "×"
-            textSize = 23f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(Color.rgb(30, 30, 35), 30)
-
-            setOnClickListener {
-                val index = tabs.indexOf(tab)
-
-                if (index >= 0) {
-                    closeTab(index)
-                    dialog.dismiss()
-                    showTabsList()
-                }
-            }
-        }
-
-        val closeParams = FrameLayout.LayoutParams(
-            dp(32),
-            dp(32),
-            Gravity.END or Gravity.TOP
-        )
-
-        previewFrame.addView(close, closeParams)
-
-        card.addView(
-            previewFrame,
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(115)
-            )
-        )
-
-        // Tab Title
-        val title = TextView(this).apply {
-            text = tab.title
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            maxLines = 1
-            setPadding(dp(4), dp(9), dp(4), dp(4))
-        }
-
-        card.addView(title)
-
-        // Website Address
-        val url = TextView(this).apply {
-            text = tab.url
-            textSize = 10f
-            setTextColor(Color.LTGRAY)
-            maxLines = 1
-            setPadding(dp(4), 0, dp(4), dp(5))
-        }
-
-        card.addView(url)
-
-        card.setOnClickListener {
-
-            val index = tabs.indexOf(tab)
-
-            if (index >= 0) {
-                activeTabIndex = index
-                showActiveTab()
-            }
-
-            dialog.dismiss()
-        }
-
-        val params = GridLayout.LayoutParams().apply {
-            width = 0
-            height = ViewGroup.LayoutParams.WRAP_CONTENT
-            columnSpec = GridLayout.spec(
-                GridLayout.UNDEFINED,
-                1f
-            )
-            setMargins(dp(5), dp(5), dp(5), dp(5))
-        }
-
-        grid.addView(card, params)
-    }
-
     val scroll = ScrollView(this)
     scroll.addView(grid)
 
     dialog.setView(scroll)
     dialog.show()
-}
 
+    // टैब कार्ड को उसी विंडो में अपडेट करना
+    fun refreshTabs() {
+
+        grid.removeAllViews()
+        dialog.setTitle("Open Tabs (${tabs.size})")
+
+        tabs.toList().forEach { tab ->
+
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(7), dp(7), dp(7), dp(7))
+
+                background = rounded(
+                    if (tab === activeTab) {
+                        Color.rgb(38, 65, 95)
+                    } else {
+                        Color.rgb(42, 42, 52)
+                    },
+                    12
+                )
+            }
+
+            val previewFrame = FrameLayout(this)
+
+            val preview = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(Color.rgb(55, 55, 65))
+            }
+
+            try {
+                val webView = tab.webView
+
+                if (webView.width > 0 && webView.height > 0) {
+
+                    val bitmap = android.graphics.Bitmap.createBitmap(
+                        360,
+                        220,
+                        android.graphics.Bitmap.Config.ARGB_8888
+                    )
+
+                    val canvas = android.graphics.Canvas(bitmap)
+
+                    canvas.scale(
+                        360f / webView.width,
+                        220f / webView.height
+                    )
+
+                    webView.draw(canvas)
+                    preview.setImageBitmap(bitmap)
+                }
+            } catch (_: Exception) {
+            }
+
+            previewFrame.addView(
+                preview,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(115)
+                )
+            )
+
+            val close = TextView(this).apply {
+                text = "×"
+                textSize = 23f
+                gravity = Gravity.CENTER
+                setTextColor(Color.WHITE)
+                background = rounded(Color.rgb(30, 30, 35), 30)
+
+                setOnClickListener {
+
+                    val index = tabs.indexOf(tab)
+
+                    if (index >= 0) {
+                        closeTab(index)
+                        refreshTabs()
+                    }
+                }
+            }
+
+            previewFrame.addView(
+                close,
+                FrameLayout.LayoutParams(
+                    dp(32),
+                    dp(32),
+                    Gravity.END or Gravity.TOP
+                )
+            )
+
+            card.addView(
+                previewFrame,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(115)
+                )
+            )
+
+            val title = TextView(this).apply {
+                text = tab.title
+                textSize = 13f
+                setTextColor(Color.WHITE)
+                maxLines = 1
+                setPadding(dp(4), dp(9), dp(4), dp(4))
+            }
+
+            card.addView(title)
+
+            val url = TextView(this).apply {
+                text = tab.url
+                textSize = 10f
+                setTextColor(Color.LTGRAY)
+                maxLines = 1
+                setPadding(dp(4), 0, dp(4), dp(5))
+            }
+
+            card.addView(url)
+
+            card.setOnClickListener {
+
+                val index = tabs.indexOf(tab)
+
+                if (index >= 0) {
+                    activeTabIndex = index
+                    showActiveTab()
+                }
+
+                dialog.dismiss()
+            }
+
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = ViewGroup.LayoutParams.WRAP_CONTENT
+                columnSpec = GridLayout.spec(
+                    GridLayout.UNDEFINED,
+                    1f
+                )
+                setMargins(dp(5), dp(5), dp(5), dp(5))
+            }
+
+            grid.addView(card, params)
+        }
+    }
+
+    refreshTabs()
+}
 
     // टैब बंद करना
     private fun closeTab(index: Int) {
