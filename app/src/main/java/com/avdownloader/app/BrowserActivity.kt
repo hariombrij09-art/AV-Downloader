@@ -409,90 +409,156 @@ class BrowserActivity : AppCompatActivity() {
         tabCounter.text = tabs.size.toString()
     }
 
-    // सभी टैब की सूची
-    private fun showTabsList() {
+    
+// सभी टैब की Preview सूची
+private fun showTabsList() {
 
-        if (tabs.isEmpty()) return
+    if (tabs.isEmpty()) return
 
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Open Tabs (${tabs.size})")
-            .create()
+    val dialog = AlertDialog.Builder(this)
+        .setTitle("Open Tabs (${tabs.size})")
+        .create()
 
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+    val list = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(10), dp(8), dp(10), dp(8))
+    }
+
+    val scroll = ScrollView(this)
+    scroll.addView(list)
+
+    tabs.toList().forEach { tab ->
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(
+                if (tab === activeTab) {
+                    Color.rgb(42, 65, 90)
+                } else {
+                    Color.rgb(35, 35, 43)
+                },
+                10
+            )
         }
 
-        val scroll = ScrollView(this)
-        scroll.addView(list)
+        // Webpage Preview
+        val preview = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(Color.rgb(55, 55, 65))
+        }
 
-        tabs.toList().forEach { tab ->
+        try {
+            val webView = tab.webView
 
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(8), dp(8), dp(8), dp(8))
+            if (webView.width > 0 && webView.height > 0) {
+
+                val bitmap = android.graphics.Bitmap.createBitmap(
+                    240,
+                    150,
+                    android.graphics.Bitmap.Config.ARGB_8888
+                )
+
+                val canvas = android.graphics.Canvas(bitmap)
+
+                canvas.scale(
+                    240f / webView.width,
+                    150f / webView.height
+                )
+
+                webView.draw(canvas)
+
+                preview.setImageBitmap(bitmap)
             }
+        } catch (_: Exception) {
+        }
 
-            val title = TextView(this).apply {
-                text = "${tab.title}\n${tab.url}"
-                textSize = 12f
-                setTextColor(Color.WHITE)
-                maxLines = 2
-            }
-
-            row.addView(
-                title,
-                LinearLayout.LayoutParams(0, dp(55), 1f)
+        row.addView(
+            preview,
+            LinearLayout.LayoutParams(
+                dp(105),
+                dp(70)
             )
+        )
 
-            val close = TextView(this).apply {
-                text = "×"
-                textSize = 25f
-                gravity = Gravity.CENTER
-                setTextColor(Color.RED)
-                setOnClickListener {
-                    val index = tabs.indexOf(tab)
+        // Tab का नाम और URL
+        val details = TextView(this).apply {
+            text = "${tab.title}\n${tab.url}"
+            textSize = 11f
+            setTextColor(Color.WHITE)
+            maxLines = 3
+            setPadding(dp(10), 0, dp(4), 0)
+        }
 
-                    closeTab(index)
-                    dialog.dismiss()
-                }
-            }
-
-            row.addView(
-                close,
-                LinearLayout.LayoutParams(dp(45), dp(45))
+        row.addView(
+            details,
+            LinearLayout.LayoutParams(
+                0,
+                dp(70),
+                1f
             )
+        )
 
-            row.setOnClickListener {
+        // Tab बंद करने का बटन
+        val close = TextView(this).apply {
+            text = "×"
+            textSize = 27f
+            gravity = Gravity.CENTER
+            setTextColor(Color.RED)
+
+            setOnClickListener {
                 val index = tabs.indexOf(tab)
-
-                if (index >= 0) {
-                    activeTabIndex = index
-                    showActiveTab()
-                }
-
+                closeTab(index)
                 dialog.dismiss()
             }
-
-            list.addView(row)
-
-            val divider = View(this).apply {
-                setBackgroundColor(Color.DKGRAY)
-            }
-
-            list.addView(
-                divider,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(1)
-                )
-            )
         }
 
-        dialog.setView(scroll)
-        dialog.show()
+        row.addView(
+            close,
+            LinearLayout.LayoutParams(
+                dp(40),
+                dp(50)
+            )
+        )
+
+        // टैब पर क्लिक करके उसे खोलें
+        row.setOnClickListener {
+
+            val index = tabs.indexOf(tab)
+
+            if (index >= 0) {
+                activeTabIndex = index
+                showActiveTab()
+            }
+
+            dialog.dismiss()
+        }
+
+        list.addView(
+            row,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(86)
+            )
+        )
+
+        val divider = View(this).apply {
+            setBackgroundColor(Color.DKGRAY)
+        }
+
+        list.addView(
+            divider,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(1)
+            )
+        )
     }
+
+    dialog.setView(scroll)
+    dialog.show()
+}
 
     // टैब बंद करना
     private fun closeTab(index: Int) {
