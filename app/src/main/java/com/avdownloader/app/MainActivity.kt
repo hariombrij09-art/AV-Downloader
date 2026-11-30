@@ -424,6 +424,14 @@ class MainActivity : AppCompatActivity() {
                 Color.rgb(30, 35, 48),
                 14
             )
+            setOnClickListener {
+
+                Toast.makeText(
+                    this@MainActivity,
+                    "$category की फाइलें जल्द दिखाई जाएँगी",
+                    Toast.LENGTH_SHORT
+               ).show()
+            }
         }
 
         content.addView(
