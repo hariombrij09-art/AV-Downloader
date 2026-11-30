@@ -38,6 +38,7 @@ class BrowserActivity : AppCompatActivity() {
 
     private val tabs = mutableListOf<BrowserTab>()
     private var activeTabIndex = 0
+    private var isTabSwitcherOpen = false
 
     private val activeTab: BrowserTab?
         get() = tabs.getOrNull(activeTabIndex)
@@ -578,33 +579,36 @@ private fun showTabsList() {
 }
 
     // टैब बंद करना
-    private fun closeTab(index: Int) {
+private fun closeTab(index: Int) {
 
-        if (index !in tabs.indices) return
+    if (index !in tabs.indices) return
 
-        val closingTab = tabs[index]
+    val closingTab = tabs[index]
 
-        webContainer.removeView(closingTab.webView)
+    webContainer.removeView(closingTab.webView)
 
-        closingTab.webView.stopLoading()
-        closingTab.webView.removeAllViews()
-        closingTab.webView.destroy()
+    closingTab.webView.stopLoading()
+    closingTab.webView.removeAllViews()
+    closingTab.webView.destroy()
 
-        tabs.removeAt(index)
+    tabs.removeAt(index)
 
-        if (tabs.isEmpty()) {
-            createNewTab()
-            return
-        }
+    if (tabs.isEmpty()) {
+        createNewTab()
+        return
+    }
 
-        if (index < activeTabIndex) {
-            activeTabIndex--
-        } else if (index == activeTabIndex) {
-            activeTabIndex = minOf(index, tabs.lastIndex)
-        }
+    if (index < activeTabIndex) {
+        activeTabIndex--
+    } else if (index == activeTabIndex) {
+        activeTabIndex = minOf(index, tabs.lastIndex)
+    }
 
+    // Browser को तभी अपडेट करें जब टैब-विंडो खुली न हो
+    if (!isTabSwitcherOpen) {
         showActiveTab()
     }
+}
 
     // Browser से MainActivity पर जाना
     private fun openMainTab(tab: String) {
