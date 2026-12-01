@@ -141,11 +141,6 @@ class DownloadService : Service() {
 
     task.paused = true
 
-    try {
-        task.inputStream?.close()
-    } catch (_: Exception) {
-    }
-
     task.connection?.disconnect()
 
     updateNotification(
@@ -211,7 +206,7 @@ class DownloadService : Service() {
             task.connection = connection
 
             connection.connectTimeout = 20000
-            connection.readTimeout = 20000
+            connection.readTimeout = 3000
             connection.instanceFollowRedirects = true
             connection.requestMethod = "GET"
 
