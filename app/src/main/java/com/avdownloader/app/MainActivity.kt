@@ -506,6 +506,43 @@ class MainActivity : AppCompatActivity() {
                 -1
             }
 
+           val downloadedIndex = cursor.getColumnIndex(
+    DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR
+)
+
+val totalIndex = cursor.getColumnIndex(
+    DownloadManager.COLUMN_TOTAL_SIZE_BYTES
+)
+
+val downloadedBytes = if (downloadedIndex >= 0) {
+    cursor.getLong(downloadedIndex)
+} else {
+    0L
+}
+
+val totalBytes = if (totalIndex >= 0) {
+    cursor.getLong(totalIndex)
+} else {
+    -1L
+}
+
+val progress = if (totalBytes > 0) {
+    (downloadedBytes * 100 / totalBytes).toInt()
+} else {
+    0
+}
+
+val sizeText = if (totalBytes > 0) {
+    "%.1f MB / %.1f MB".format(
+        downloadedBytes / 1048576f,
+        totalBytes / 1048576f
+    )
+} else {
+    "%.1f MB / आकार अज्ञात".format(
+        downloadedBytes / 1048576f
+    )
+}
+
             val statusText = when (status) {
                 DownloadManager.STATUS_SUCCESSFUL -> "डाउनलोड पूरा हुआ"
                 DownloadManager.STATUS_RUNNING -> "डाउनलोड जारी है"
@@ -516,7 +553,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             val card = TextView(this).apply {
-                text = "$fileName\n\n$statusText"
+                text = "$fileName\n\n$statusText\n\n$progress%  •  $sizeText"
                 textSize = 15f
                 setTextColor(white)
                 setPadding(dp(16), dp(18), dp(16), dp(18))
