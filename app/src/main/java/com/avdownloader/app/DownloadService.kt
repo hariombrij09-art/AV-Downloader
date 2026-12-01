@@ -157,19 +157,31 @@ class DownloadService : Service() {
 
     private fun cancelDownload(id: String) {
 
-        val task = tasks[id] ?: return
+    val task = tasks[id] ?: return
 
-        task.cancelled = true
-        task.paused = false
-        task.connection?.disconnect()
+    if (task.status == "Completed" ||
+        task.status == "Cancelled") {
+        return
+    }
+
+    task.cancelled = true
+    task.paused = false
+
+    task.connection?.disconnect()
+
+    if (task.thread?.isAlive != true) {
 
         partialFile(task).delete()
 
         task.status = "Cancelled"
 
         sendProgress(task)
-        updateNotification("डाउनलोड Cancel किया गया")
     }
+
+    updateNotification(
+        "डाउनलोड Cancel किया जा रहा है: ${task.fileName}"
+    )
+}
 
     private fun downloadFile(task: DownloadTask) {
 
