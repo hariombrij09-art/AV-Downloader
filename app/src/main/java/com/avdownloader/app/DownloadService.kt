@@ -15,6 +15,7 @@ import android.webkit.MimeTypeMap
 import androidx.core.app.NotificationCompat
 import java.io.File
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
@@ -40,6 +41,7 @@ class DownloadService : Service() {
         @Volatile var paused = false
         @Volatile var cancelled = false
         @Volatile var connection: HttpURLConnection? = null
+        @Volatile var inputStream: InputStream? = null
         @Volatile var thread: Thread? = null
         @Volatile var status = "Pending"
         @Volatile var downloaded = 0L
@@ -138,6 +140,11 @@ class DownloadService : Service() {
     if (task.status != "Running") return
 
     task.paused = true
+
+    try {
+        task.inputStream?.close()
+    } catch (_: Exception) {
+    }
 
     task.connection?.disconnect()
 
