@@ -19,6 +19,16 @@ import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
+    private var currentDownloadCategory: String? = null
+    private var receiverRegistered = false
+
+    private val downloadProgressReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val category = currentDownloadCategory ?: return
+            showDownloadCategory(category)
+        }
+    }
+
     private val blue = Color.rgb(22, 139, 255)
     private val black = Color.rgb(10, 10, 14)
     private val white = Color.WHITE
