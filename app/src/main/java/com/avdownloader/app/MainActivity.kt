@@ -10,6 +10,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import android.content.Intent
+import android.app.DownloadManager
+import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
@@ -453,22 +455,104 @@ class MainActivity : AppCompatActivity() {
 
     addPageHeading("Downloads  ‹  $category", "⬇")
 
-    val message = TextView(this).apply {
-        text = "अभी कोई फाइल नहीं है"
-        textSize = 16f
-        setTextColor(white)
-        gravity = Gravity.CENTER
-        setPadding(dp(20), dp(40), dp(20), dp(40))
+    val prefs = getSharedPreferences(
+        "AV_DOWNLOADER_DOWNLOADS",
+        Context.MODE_PRIVATE
+    )
+
+    val downloads = prefs.all
+        .filterKeys { it.startsWith("download_") }
+
+    val manager = getSystemService(
+        Context.DOWNLOAD_SERVICE
+    ) as DownloadManager
+
+    var foundFiles = 0
+
+    downloads.forEach { (key, value) ->
+
+        val id = key.removePrefix("download_").toLongOrNull()
+            ?: return@forEach
+
+        val fileName = value as? String ?: return@forEach
+
+        val extension = fileName.substringAfterLast(
+            ".",
+            ""
+        ).lowercase()
+
+        val fileCategory = when (extension) {
+            "mp4", "mkv", "webm", "3gp", "avi", "mov" -> "Video"
+            "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus" -> "Audio"
+            else -> "Other Files"
+        }
+
+        if (fileCategory != category) return@forEach
+
+        val query = DownloadManager.Query().setFilterById(id)
+        val cursor = manager.query(query)
+
+        if (cursor != null && cursor.moveToFirst()) {
+
+            foundFiles++
+
+            val statusIndex = cursor.getColumnIndex(
+                DownloadManager.COLUMN_STATUS
+            )
+
+            val status = if (statusIndex >= 0) {
+                cursor.getInt(statusIndex)
+            } else {
+                -1
+            }
+
+            val statusText = when (status) {
+                DownloadManager.STATUS_SUCCESSFUL -> "डाउनलोड पूरा हुआ"
+                DownloadManager.STATUS_RUNNING -> "डाउनलोड जारी है"
+                DownloadManager.STATUS_PENDING -> "डाउनलोड प्रतीक्षा में है"
+                DownloadManager.STATUS_PAUSED -> "डाउनलोड रुका हुआ है"
+                DownloadManager.STATUS_FAILED -> "डाउनलोड असफल हुआ"
+                else -> "स्थिति उपलब्ध नहीं"
+            }
+
+            val card = TextView(this).apply {
+                text = "$fileName\n\n$statusText"
+                textSize = 15f
+                setTextColor(white)
+                setPadding(dp(16), dp(18), dp(16), dp(18))
+                background = rounded(
+                    Color.rgb(30, 35, 48),
+                    14
+                )
+            }
+
+            content.addView(
+                card,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    setMargins(0, 0, 0, dp(12))
+                }
+            )
+        }
+
+        cursor?.close()
     }
 
-    content.addView(
-        message,
-        LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-    )
+    if (foundFiles == 0) {
+
+        val message = TextView(this).apply {
+            text = "अभी कोई फाइल नहीं है"
+            textSize = 16f
+            setTextColor(white)
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(40), dp(20), dp(40))
+        }
+
+        content.addView(message)
     }
+}
 
     private fun showLibrary() {
         addPageHeading("Library", "▣")
