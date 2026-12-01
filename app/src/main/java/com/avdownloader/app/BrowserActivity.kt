@@ -366,7 +366,16 @@ class BrowserActivity : AppCompatActivity() {
                 Context.DOWNLOAD_SERVICE
             ) as DownloadManager
 
-            manager.enqueue(request)
+            val downloadId = manager.enqueue(request)
+
+            val prefs = getSharedPreferences(
+                "AV_DOWNLOADER_DOWNLOADS",
+                Context.MODE_PRIVATE
+           )
+
+            prefs.edit()
+                .putString("download_$downloadId", fileName)
+                .apply()
 
             Toast.makeText(
                 this@BrowserActivity,
