@@ -403,38 +403,32 @@ class MainActivity : AppCompatActivity() {
         content.addView(favorites)
     }
 
-    private fun showDownloads() {
+   private fun showDownloads() {
 
     addPageHeading("Downloads", "⬇")
 
     val categories = listOf(
-        "🎬  Video",
-        "🎵  Audio",
-        "📁  Other Files"
+        "🎬  Video" to "Video",
+        "🎵  Audio" to "Audio",
+        "📁  Other Files" to "Other Files"
     )
 
-    categories.forEach { category ->
+    categories.forEach { (displayName, category) ->
 
         val card = TextView(this).apply {
-            text = "$category\n\nअभी कोई फाइल नहीं है"
+            text = displayName
             textSize = 17f
             setTypeface(null, Typeface.BOLD)
             setTextColor(white)
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(18))
+            setPadding(dp(18), dp(18), dp(18), dp(18))
             background = rounded(
                 Color.rgb(30, 35, 48),
                 14
             )
+
             setOnClickListener {
-
-                val selectedCategory = when {
-                    category.contains("Video") -> "Video"
-                    category.contains("Audio") -> "Audio"
-                    else -> "Other Files"
-                }
-
-                showDownloadCategory(selectedCategory)
+                showDownloadCategory(category)
             }
         }
 
@@ -442,13 +436,14 @@ class MainActivity : AppCompatActivity() {
             card,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(105)
+                dp(75)
             ).apply {
                 setMargins(0, 0, 0, dp(14))
             }
         )
     }
 }
+   
     private fun showDownloadCategory(category: String) {
 
     content.removeAllViews()
@@ -526,7 +521,7 @@ val totalBytes = if (totalIndex >= 0) {
     -1L
 }
 
-val progress = if (totalBytes > 0) {
+val progressPercent = if (totalBytes > 0) {
     (downloadedBytes * 100 / totalBytes).toInt()
 } else {
     0
@@ -552,17 +547,48 @@ val sizeText = if (totalBytes > 0) {
                 else -> "स्थिति उपलब्ध नहीं"
             }
 
-            val card = TextView(this).apply {
-                text = "$fileName\n\n$statusText\n\n$progress%  •  $sizeText"
-                textSize = 15f
-                setTextColor(white)
-                setPadding(dp(16), dp(18), dp(16), dp(18))
-                background = rounded(
-                    Color.rgb(30, 35, 48),
-                    14
-                )
-            }
+            val card = LinearLayout(this).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(dp(16), dp(18), dp(16), dp(18))
+    background = rounded(
+        Color.rgb(30, 35, 48),
+        14
+    )
 
+    val fileInfo = TextView(this@MainActivity).apply {
+        text = "$fileName\n\n$statusText\n\n$progressPercent%  •  $sizeText"
+        textSize = 15f
+        setTextColor(white)
+    }
+
+    addView(
+        fileInfo,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+    )
+
+    val progressBar = ProgressBar(
+        this@MainActivity,
+        null,
+        android.R.attr.progressBarStyleHorizontal
+    ).apply {
+        max = 100
+        this.progress = progressPercent
+        isIndeterminate = totalBytes <= 0
+    }
+
+    addView(
+        progressBar,
+        LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            dp(8)
+        ).apply {
+            topMargin = dp(12)
+        }
+    )
+}
             content.addView(
                 card,
                 LinearLayout.LayoutParams(
