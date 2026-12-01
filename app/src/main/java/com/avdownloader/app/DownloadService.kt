@@ -272,7 +272,10 @@ class DownloadService : Service() {
 
             sendProgress(task)
 
-            connection.inputStream.use { input ->
+            val input = connection.inputStream
+            task.inputStream = input
+
+            input.use { input ->
 
                 FileOutputStream(file, append).use { output ->
 
@@ -334,6 +337,7 @@ class DownloadService : Service() {
 
             connection?.disconnect()
             task.connection = null
+            task.inputStream = null
 
             sendProgress(task)
 
