@@ -459,8 +459,10 @@ class MainActivity : AppCompatActivity() {
    
     private fun showDownloadCategory(category: String) {
 
-    content.removeAllViews()
+    currentDownloadCategory = category
 
+    content.removeAllViews()
+    
     addPageHeading("Downloads  ‹  $category", "⬇")
 
         var foundFiles = 0
