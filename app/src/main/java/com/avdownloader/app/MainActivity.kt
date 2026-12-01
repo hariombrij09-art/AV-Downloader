@@ -85,6 +85,30 @@ class MainActivity : AppCompatActivity() {
         showTab(tab)
     }
 
+    override fun onStart() {
+    super.onStart()
+
+    if (!receiverRegistered) {
+        ContextCompat.registerReceiver(
+            this,
+            downloadProgressReceiver,
+            IntentFilter(DownloadService.ACTION_PROGRESS),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        receiverRegistered = true
+    }
+}
+
+override fun onStop() {
+    if (receiverRegistered) {
+        unregisterReceiver(downloadProgressReceiver)
+        receiverRegistered = false
+    }
+
+    super.onStop()
+}
+
     private fun openBrowser() {
         val intent = Intent(
             this,
@@ -161,9 +185,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun showTab(tab: String) {
 
-        selectedTab = tab
-        content.removeAllViews()
+    currentDownloadCategory = null
 
+    selectedTab = tab
+    content.removeAllViews()
+    
         when (tab) {
             "Home" -> showHome()
             "Downloads" -> showDownloads()
