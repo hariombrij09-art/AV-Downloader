@@ -320,6 +320,33 @@ class BrowserActivity : AppCompatActivity() {
                 }
             }
         }
+        private fun getDownloadFolder(fileName: String): String {
+
+    val extension = fileName.substringAfterLast(
+        ".",
+        ""
+    ).lowercase()
+
+    val videoExtensions = listOf(
+        "mp4", "mkv", "webm", "3gp", "avi", "mov"
+    )
+
+    val audioExtensions = listOf(
+        "mp3", "m4a", "aac", "wav",
+        "flac", "ogg", "opus"
+    )
+
+    return when {
+        extension in videoExtensions ->
+            "AV Downloader/AV Downloader Video/$fileName"
+
+        extension in audioExtensions ->
+            "AV Downloader/AV Downloader Audio/$fileName"
+
+        else ->
+            "AV Downloader/AV Downloader Other/$fileName"
+    }
+        }
 
         // Download Listener
         webView.setDownloadListener {
@@ -355,7 +382,7 @@ class BrowserActivity : AppCompatActivity() {
 
             request.setDestinationInExternalPublicDir(
                 Environment.DIRECTORY_DOWNLOADS,
-                "AV Downloader/$fileName"
+                getDownloadFolder(fileName)
             )
 
             if (userAgent != null) {
