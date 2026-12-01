@@ -569,25 +569,32 @@ val sizeText = if (totalBytes > 0) {
         )
     )
 
-    val progressBar = ProgressBar(
-        this@MainActivity,
-        null,
-        android.R.attr.progressBarStyleHorizontal
-    ).apply {
-        max = 100
-        this.progress = progressPercent
-        isIndeterminate = totalBytes <= 0
-    }
+        if (
+        status == DownloadManager.STATUS_RUNNING ||
+        status == DownloadManager.STATUS_PENDING ||
+        status == DownloadManager.STATUS_PAUSED
+    ) {
 
-    addView(
-        progressBar,
-        LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(8)
+        val progressBar = ProgressBar(
+            this@MainActivity,
+            null,
+            android.R.attr.progressBarStyleHorizontal
         ).apply {
-            topMargin = dp(12)
+            max = 100
+            this.progress = progressPercent
+            isIndeterminate = totalBytes <= 0
         }
-    )
+
+        addView(
+            progressBar,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(8)
+            ).apply {
+                topMargin = dp(12)
+            }
+        )
+    }
 }
             content.addView(
                 card,
