@@ -430,19 +430,32 @@ class DownloadService : Service() {
 
     private fun sendProgress(task: DownloadTask) {
 
-        val intent = Intent(ACTION_PROGRESS).apply {
-            setPackage(packageName)
+    // डाउनलोड की जानकारी सुरक्षित रखना
+    val prefs = getSharedPreferences(
+        "AV_DOWNLOADER_CUSTOM_DOWNLOADS",
+        MODE_PRIVATE
+    )
 
-            putExtra("id", task.id)
-            putExtra("file_name", task.fileName)
-            putExtra("downloaded", task.downloaded)
-            putExtra("total", task.total)
-            putExtra("status", task.status)
-        }
+    prefs.edit()
+        .putString("download_${task.id}_name", task.fileName)
+        .putLong("download_${task.id}_downloaded", task.downloaded)
+        .putLong("download_${task.id}_total", task.total)
+        .putString("download_${task.id}_status", task.status)
+        .apply()
 
-        sendBroadcast(intent)
+    // MainActivity को अपडेट की सूचना देना
+    val intent = Intent(ACTION_PROGRESS).apply {
+        setPackage(packageName)
+
+        putExtra("id", task.id)
+        putExtra("file_name", task.fileName)
+        putExtra("downloaded", task.downloaded)
+        putExtra("total", task.total)
+        putExtra("status", task.status)
     }
 
+    sendBroadcast(intent)
+}
     private fun createNotificationChannel() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
