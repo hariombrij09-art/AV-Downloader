@@ -322,68 +322,49 @@ class BrowserActivity : AppCompatActivity() {
         }
 
         // Download Listener
-        webView.setDownloadListener {
-            url, userAgent, contentDisposition, mimeType, _ ->
+webView.setDownloadListener {
+    url, userAgent, contentDisposition, mimeType, _ ->
 
-            if (!url.startsWith("https://") &&
-                !url.startsWith("http://")) {
+    if (!url.startsWith("https://") &&
+        !url.startsWith("http://")) {
 
-                Toast.makeText(
-                    this@BrowserActivity,
-                    "यह Download Link समर्थित नहीं है",
-                    Toast.LENGTH_SHORT
-                ).show()
+        Toast.makeText(
+            this@BrowserActivity,
+            "यह Download Link समर्थित नहीं है",
+            Toast.LENGTH_SHORT
+        ).show()
 
-                return@setDownloadListener
-            }
+        return@setDownloadListener
+    }
 
-            val fileName = URLUtil.guessFileName(
-                url,
-                contentDisposition,
-                mimeType
-            )
+    val fileName = URLUtil.guessFileName(
+        url,
+        contentDisposition,
+        mimeType
+    )
 
-            val request = DownloadManager.Request(
-                Uri.parse(url)
-            )
+    val downloadId = java.util.UUID.randomUUID().toString()
 
-            request.setTitle(fileName)
-            request.setDescription("AV Downloader")
-            request.setNotificationVisibility(
-                DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
-            )
+    val cookie = android.webkit.CookieManager
+        .getInstance()
+        .getCookie(url)
 
-            request.setDestinationInExternalPublicDir(
-                Environment.DIRECTORY_DOWNLOADS,
-                getDownloadFolder(fileName)
-            )
+    DownloadController.start(
+        context = this@BrowserActivity,
+        id = downloadId,
+        url = url,
+        fileName = fileName,
+        userAgent = userAgent ?: "",
+        cookie = cookie,
+        mimeType = mimeType
+    )
 
-            if (userAgent != null) {
-                request.addRequestHeader("User-Agent", userAgent)
-            }
-
-            val manager = getSystemService(
-                Context.DOWNLOAD_SERVICE
-            ) as DownloadManager
-
-            val downloadId = manager.enqueue(request)
-
-            val prefs = getSharedPreferences(
-                "AV_DOWNLOADER_DOWNLOADS",
-                Context.MODE_PRIVATE
-           )
-
-            prefs.edit()
-                .putString("download_$downloadId", fileName)
-                .apply()
-
-            Toast.makeText(
-                this@BrowserActivity,
-                "Download शुरू हो गया",
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-
+    Toast.makeText(
+        this@BrowserActivity,
+        "Download शुरू हो गया",
+        Toast.LENGTH_SHORT
+    ).show()
+}
         tabs.add(tab)
         activeTabIndex = tabs.lastIndex
 
