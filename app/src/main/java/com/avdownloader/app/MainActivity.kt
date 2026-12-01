@@ -450,6 +450,185 @@ class MainActivity : AppCompatActivity() {
 
     addPageHeading("Downloads  ‹  $category", "⬇")
 
+        var foundFiles = 0
+
+    // नए Download Service की फाइलें
+    val customPrefs = getSharedPreferences(
+        "AV_DOWNLOADER_CUSTOM_DOWNLOADS",
+        Context.MODE_PRIVATE
+    )
+
+    val customDownloads = customPrefs.all.keys
+        .filter { it.startsWith("download_") && it.endsWith("_name") }
+
+    customDownloads.forEach { key ->
+
+        val id = key
+            .removePrefix("download_")
+            .removeSuffix("_name")
+
+        val fileName = customPrefs.getString(key, null)
+            ?: return@forEach
+
+        val extension = fileName.substringAfterLast(".", "").lowercase()
+
+        val fileCategory = when (extension) {
+            "mp4", "mkv", "webm", "3gp", "avi", "mov" -> "Video"
+            "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus" -> "Audio"
+            else -> "Other Files"
+        }
+
+        if (fileCategory != category) return@forEach
+
+        foundFiles++
+
+        val downloaded = customPrefs.getLong(
+            "download_${id}_downloaded", 0L
+        )
+
+        val total = customPrefs.getLong(
+            "download_${id}_total", -1L
+        )
+
+        val status = customPrefs.getString(
+            "download_${id}_status", "Pending"
+        ) ?: "Pending"
+
+        val progress = if (total > 0) {
+            (downloaded * 100 / total).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+
+        val sizeText = if (total > 0) {
+            "%.1f MB / %.1f MB".format(
+                downloaded / 1048576f,
+                total / 1048576f
+            )
+        } else {
+            "%.1f MB / आकार अज्ञात".format(
+                downloaded / 1048576f
+            )
+        }
+
+        val statusText = when (status) {
+            "Running" -> "डाउनलोड जारी है"
+            "Paused" -> "डाउनलोड रुका हुआ है"
+            "Completed" -> "डाउनलोड पूरा हुआ"
+            "Cancelled" -> "डाउनलोड रद्द किया गया"
+            "Failed" -> "डाउनलोड असफल हुआ"
+            else -> "प्रतीक्षा में है"
+        }
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = rounded(Color.rgb(30, 35, 48), 14)
+        }
+
+        val info = TextView(this).apply {
+            text = "$fileName\n\n$statusText\n\n$progress%  •  $sizeText"
+            textSize = 15f
+            setTextColor(white)
+        }
+
+        card.addView(info)
+
+        if (status == "Running" || status == "Paused") {
+
+            val progressBar = ProgressBar(
+                this,
+                null,
+                android.R.attr.progressBarStyleHorizontal
+            ).apply {
+                max = 100
+                this.progress = progress
+                isIndeterminate = total <= 0
+            }
+
+            card.addView(
+                progressBar,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(8)
+                ).apply {
+                    topMargin = dp(12)
+                }
+            )
+        }
+
+        val buttonRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+        }
+
+        if (status == "Running") {
+            val pauseButton = Button(this).apply {
+                text = "Pause"
+                setOnClickListener {
+                    DownloadController.pause(this@MainActivity, id)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Pause अनुरोध भेज दिया गया",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            buttonRow.addView(pauseButton)
+        }
+
+        if (status == "Paused") {
+            val resumeButton = Button(this).apply {
+                text = "Resume"
+                setOnClickListener {
+                    DownloadController.resume(this@MainActivity, id)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Resume अनुरोध भेज दिया गया",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            buttonRow.addView(resumeButton)
+        }
+
+        if (status == "Running" || status == "Paused") {
+            val cancelButton = Button(this).apply {
+                text = "Cancel"
+                setOnClickListener {
+                    DownloadController.cancel(this@MainActivity, id)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Cancel अनुरोध भेज दिया गया",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            buttonRow.addView(cancelButton)
+        }
+
+        if (buttonRow.childCount > 0) {
+            card.addView(
+                buttonRow,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    topMargin = dp(8)
+                }
+            )
+        }
+
+        content.addView(
+            card,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 0, 0, dp(12))
+            }
+        )
+    }
     val prefs = getSharedPreferences(
         "AV_DOWNLOADER_DOWNLOADS",
         Context.MODE_PRIVATE
@@ -461,8 +640,6 @@ class MainActivity : AppCompatActivity() {
     val manager = getSystemService(
         Context.DOWNLOAD_SERVICE
     ) as DownloadManager
-
-    var foundFiles = 0
 
     downloads.forEach { (key, value) ->
 
