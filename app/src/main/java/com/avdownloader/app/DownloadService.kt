@@ -135,18 +135,16 @@ class DownloadService : Service() {
 
     private fun pauseDownload(id: String) {
 
-    val task = tasks[id] ?: return
+        val task = tasks[id] ?: return
 
-    if (task.status != "Running") return
+        if (task.status != "Running") return
 
-    task.paused = true
+        task.paused = true
 
-    task.connection?.disconnect()
-
-    updateNotification(
-        "डाउनलोड रोका जा रहा है: ${task.fileName}"
-    )
-}
+        updateNotification(
+            "डाउनलोड रोका जा रहा है: ${task.fileName}"
+        )
+    }
     
     private fun resumeDownload(id: String) {
 
