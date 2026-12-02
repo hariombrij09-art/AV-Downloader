@@ -140,6 +140,7 @@ class DownloadService : Service() {
         if (task.status != "Running") return
 
         task.paused = true
+        task.inputStream?.close()
 
         updateNotification(
             "डाउनलोड रोका जा रहा है: ${task.fileName}"
