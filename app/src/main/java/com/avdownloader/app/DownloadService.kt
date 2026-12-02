@@ -334,16 +334,17 @@ class DownloadService : Service() {
 
         } finally {
 
-            connection?.disconnect()
-            task.connection = null
-            task.inputStream = null
+              connection?.disconnect()
+              task.connection = null
+              task.inputStream = null
+              task.thread = null
 
-            sendProgress(task)
+              sendProgress(task)
 
-            updateNotification(
-                "${task.fileName}: ${task.status}"
-            )
-        }
+              updateNotification(
+                  "${task.fileName}: ${task.status}"
+              )
+          }
     }
 
     private fun partialFile(task: DownloadTask): File {
