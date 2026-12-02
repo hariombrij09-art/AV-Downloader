@@ -140,7 +140,12 @@ class DownloadService : Service() {
         if (task.status != "Running") return
 
         task.paused = true
-        task.inputStream?.close()
+
+        try {
+            task.connection?.disconnect()
+        } catch (e: Exception) {
+            // Connection बंद करने में त्रुटि सुरक्षित रूप से संभालें
+        }
 
         updateNotification(
             "डाउनलोड रोका जा रहा है: ${task.fileName}"
