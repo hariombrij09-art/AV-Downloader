@@ -276,7 +276,7 @@ class DownloadService : Service() {
 
                     while (true) {
 
-                        if (task.cancelled || task.paused) {
+                        if (task.paused || task.cancelled) {
                             break
                         }
 
