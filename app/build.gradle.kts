@@ -17,13 +17,14 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            storeFile = file("avdownloader-release.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
-            keyAlias = System.getenv("KEY_ALIAS") ?: ""
-            keyPassword = System.getenv("KEY_PASSWORD") ?: ""
-        }
+    create("release") {
+        storeFile = file("avdownloader-release.jks")
+        storeType = "PKCS12"
+        storePassword = System.getenv("KEYSTORE_PASSWORD") ?: ""
+        keyAlias = System.getenv("KEY_ALIAS") ?: ""
+        keyPassword = storePassword
     }
+}
 
     buildTypes {
         release {
