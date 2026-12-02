@@ -103,6 +103,11 @@ class DownloadService : Service() {
             }
 
             DownloadController.ACTION_PAUSE -> {
+
+                updateNotification(
+                    "Pause अनुरोध मिला: $id"
+                )
+
                 pauseDownload(id)
             }
 
