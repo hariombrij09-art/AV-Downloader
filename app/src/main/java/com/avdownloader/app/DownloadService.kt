@@ -99,6 +99,7 @@ class DownloadService : Service() {
                 )
 
                 tasks[id] = task
+                updateNotification("नई डाउनलोड ID: $id")
                 startDownload(task)
             }
 
