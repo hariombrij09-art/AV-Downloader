@@ -16,14 +16,30 @@ import android.content.Intent
 import android.app.DownloadManager
 import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
+import android.net.Uri
+import android.webkit.MimeTypeMap
+import android.media.MediaScannerConnection
+import java.io.File
 
 class MainActivity : AppCompatActivity() {
 
     private var currentDownloadCategory: String? = null
+    private var currentDownloadFilter = "All Downloads"
     private var receiverRegistered = false
     private val displayedStatuses = mutableMapOf<String, String>()
     private val downloadInfoViews = mutableMapOf<String, TextView>()
     private val downloadProgressBars = mutableMapOf<String, ProgressBar>()
+    private fun matchesDownloadFilter(status: String): Boolean {
+    return when (currentDownloadFilter) {
+        "All Downloads" -> true
+        "In Progress" -> status == "Running" ||
+                         status == "Paused" ||
+                         status == "Pending"
+        "Completed" -> status == "Completed"
+        "Failed" -> status == "Failed"
+        else -> true
+    }
+    }
 
     private val downloadProgressReceiver = object : BroadcastReceiver() {
     override fun onReceive(context: Context?, intent: Intent?) {
@@ -49,9 +65,9 @@ class MainActivity : AppCompatActivity() {
                 else -> "Other Files"
             }
 
-            if (fileCategory == category) {
-                showDownloadCategory(category)
-            }
+       if (category == "All Downloads" || fileCategory == category) {
+           showDownloadCategory(category)
+       }
 
             return
         }
@@ -515,6 +531,7 @@ override fun onStop() {
     addPageHeading("Downloads", "⬇")
 
     val categories = listOf(
+        "⬇  All Downloads" to "All Downloads",
         "🎬  Video" to "Video",
         "🎵  Audio" to "Audio",
         "📁  Other Files" to "Other Files"
@@ -561,6 +578,56 @@ override fun onStop() {
     content.removeAllViews()
     
     addPageHeading("Downloads  ‹  $category", "⬇")
+    val filterRow = LinearLayout(this).apply {
+    orientation = LinearLayout.HORIZONTAL
+    gravity = Gravity.CENTER
+}
+
+val filters = listOf(
+    "All Downloads",
+    "In Progress",
+    "Completed",
+    "Failed"
+)
+
+filters.forEach { filter ->
+
+    val filterButton = TextView(this).apply {
+        text = filter
+        textSize = 11f
+        gravity = Gravity.CENTER
+        setTextColor(
+            if (currentDownloadFilter == filter) blue else white
+        )
+        setPadding(dp(8), dp(12), dp(8), dp(12))
+        background = rounded(
+            if (currentDownloadFilter == filter)
+                Color.rgb(30, 55, 85)
+            else
+                Color.rgb(35, 35, 43),
+            10
+        )
+
+        setOnClickListener {
+            currentDownloadFilter = filter
+            showDownloadCategory(category)
+        }
+    }
+
+    filterRow.addView(
+        filterButton,
+        LinearLayout.LayoutParams(
+            0,
+            dp(45),
+            1f
+        ).apply {
+            setMargins(dp(2), 0, dp(2), 0)
+        }
+    )
+}
+
+content.addView(filterRow)
+content.addView(space(15))
 
         var foundFiles = 0
 
@@ -590,10 +657,10 @@ override fun onStop() {
             else -> "Other Files"
         }
 
-        if (fileCategory != category) return@forEach
-
-        foundFiles++
-
+        if (category != "All Downloads" && fileCategory != category) {
+            return@forEach
+        }
+        
         val downloaded = customPrefs.getLong(
             "download_${id}_downloaded", 0L
         )
@@ -605,8 +672,12 @@ override fun onStop() {
         val status = customPrefs.getString(
             "download_${id}_status", "Pending"
         ) ?: "Pending"
-        displayedStatuses[id] = status
 
+        if (!matchesDownloadFilter(status)) return@forEach
+
+        displayedStatuses[id] = status
+        foundFiles++
+        
         val progress = if (total > 0) {
             (downloaded * 100 / total).toInt().coerceIn(0, 100)
         } else {
@@ -722,6 +793,53 @@ override fun onStop() {
             buttonRow.addView(cancelButton)
         }
 
+               if (status == "Failed") {
+            val retryButton = Button(this).apply {
+                text = "Retry"
+                setOnClickListener {
+                    DownloadController.resume(this@MainActivity, id)
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Retry अनुरोध भेज दिया गया",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+            buttonRow.addView(retryButton)
+        }
+
+        if (status == "Completed") {
+            val openButton = Button(this).apply {
+                text = "Open"
+                setOnClickListener {
+                    openCustomDownload(id, fileName)
+                }
+            }
+            buttonRow.addView(openButton)
+
+            val shareButton = Button(this).apply {
+                text = "Share"
+                setOnClickListener {
+                    shareCustomDownload(id, fileName)
+                }
+            }
+            buttonRow.addView(shareButton)
+        }
+
+        if (
+            status == "Completed" ||
+            status == "Failed" ||
+            status == "Cancelled"
+        ) {
+            val deleteButton = Button(this).apply {
+                text = "Delete"
+                setOnClickListener {
+                    deleteCustomDownload(id)
+                }
+            }
+            buttonRow.addView(deleteButton)
+        }
+        
         if (buttonRow.childCount > 0) {
             card.addView(
                 buttonRow,
@@ -774,14 +892,14 @@ override fun onStop() {
             else -> "Other Files"
         }
 
-        if (fileCategory != category) return@forEach
-
+        if (category != "All Downloads" && fileCategory != category) {
+            return@forEach
+        }
+        
         val query = DownloadManager.Query().setFilterById(id)
         val cursor = manager.query(query)
 
         if (cursor != null && cursor.moveToFirst()) {
-
-            foundFiles++
 
             val statusIndex = cursor.getColumnIndex(
                 DownloadManager.COLUMN_STATUS
@@ -792,6 +910,22 @@ override fun onStop() {
             } else {
                 -1
             }
+            
+            val mappedStatus = when (status) {
+    DownloadManager.STATUS_SUCCESSFUL -> "Completed"
+    DownloadManager.STATUS_RUNNING -> "Running"
+    DownloadManager.STATUS_PENDING -> "Pending"
+    DownloadManager.STATUS_PAUSED -> "Paused"
+    DownloadManager.STATUS_FAILED -> "Failed"
+    else -> "Unknown"
+}
+
+if (!matchesDownloadFilter(mappedStatus)) {
+    cursor.close()
+    return@forEach
+}
+
+foundFiles++
 
            val downloadedIndex = cursor.getColumnIndex(
     DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR
@@ -916,6 +1050,159 @@ val sizeText = if (totalBytes > 0) {
     }
 }
 
+private fun getDownloadMimeType(fileName: String): String {
+    val extension = fileName.substringAfterLast(".", "").lowercase()
+    return MimeTypeMap.getSingleton()
+        .getMimeTypeFromExtension(extension) ?: "*/*"
+}
+
+private fun withCustomDownloadUri(
+    id: String,
+    fileName: String,
+    action: (Uri) -> Unit
+) {
+    val prefs = getSharedPreferences(
+        "AV_DOWNLOADER_CUSTOM_DOWNLOADS",
+        Context.MODE_PRIVATE
+    )
+
+    val savedUri = prefs.getString("download_${id}_uri", null)
+
+    if (!savedUri.isNullOrBlank()) {
+        action(Uri.parse(savedUri))
+        return
+    }
+
+    val savedPath = prefs.getString("download_${id}_path", null)
+
+    if (!savedPath.isNullOrBlank() && File(savedPath).exists()) {
+        MediaScannerConnection.scanFile(
+            this,
+            arrayOf(savedPath),
+            arrayOf(getDownloadMimeType(fileName))
+        ) { _, scannedUri ->
+            runOnUiThread {
+                if (scannedUri != null) {
+                    action(scannedUri)
+                } else {
+                    Toast.makeText(
+                        this,
+                        "फाइल नहीं मिल सकी",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+        return
+    }
+
+    Toast.makeText(
+        this,
+        "फाइल उपलब्ध नहीं है",
+        Toast.LENGTH_SHORT
+    ).show()
+}
+
+private fun openCustomDownload(id: String, fileName: String) {
+    withCustomDownloadUri(id, fileName) { uri ->
+        try {
+            val mimeType = contentResolver.getType(uri)
+                ?: getDownloadMimeType(fileName)
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mimeType)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "इस फाइल को खोलने वाला ऐप नहीं मिला",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+}
+
+private fun shareCustomDownload(id: String, fileName: String) {
+    withCustomDownloadUri(id, fileName) { uri ->
+        try {
+            val mimeType = contentResolver.getType(uri)
+                ?: getDownloadMimeType(fileName)
+
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = mimeType
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+
+            startActivity(
+                Intent.createChooser(intent, "फाइल शेयर करें")
+            )
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "फाइल शेयर नहीं हो सकी",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+}
+
+private fun deleteCustomDownload(id: String) {
+    val prefs = getSharedPreferences(
+        "AV_DOWNLOADER_CUSTOM_DOWNLOADS",
+        Context.MODE_PRIVATE
+    )
+
+    val uriString = prefs.getString("download_${id}_uri", null)
+    val path = prefs.getString("download_${id}_path", null)
+
+    try {
+        if (!uriString.isNullOrBlank()) {
+            contentResolver.delete(Uri.parse(uriString), null, null)
+        }
+
+        if (!path.isNullOrBlank()) {
+            File(path).delete()
+        }
+
+        val editor = prefs.edit()
+
+        listOf(
+            "name",
+            "downloaded",
+            "total",
+            "status",
+            "url",
+            "user_agent",
+            "mime_type",
+            "uri",
+            "path"
+        ).forEach { suffix ->
+            editor.remove("download_${id}_$suffix")
+        }
+
+        editor.apply()
+
+        showDownloadCategory(currentDownloadCategory ?: "All Downloads")
+
+        Toast.makeText(
+            this,
+            "डाउनलोड हटाया गया",
+            Toast.LENGTH_SHORT
+        ).show()
+
+    } catch (e: Exception) {
+        Toast.makeText(
+            this,
+            "फाइल हटाने में समस्या हुई",
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+}
+    
     private fun showLibrary() {
         addPageHeading("Library", "▣")
         addPlaceholder(
