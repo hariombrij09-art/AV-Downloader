@@ -39,7 +39,22 @@ class MainActivity : AppCompatActivity() {
 
         val oldStatus = displayedStatuses[id]
 
-        if (oldStatus == null) return
+        if (oldStatus == null) {
+
+            val extension = fileName.substringAfterLast(".", "").lowercase()
+
+            val fileCategory = when (extension) {
+                "mp4", "mkv", "webm", "3gp", "avi", "mov" -> "Video"
+                "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus" -> "Audio"
+                else -> "Other Files"
+            }
+
+            if (fileCategory == category) {
+                showDownloadCategory(category)
+            }
+
+            return
+        }
 
         if (oldStatus != status) {
             showDownloadCategory(category)
