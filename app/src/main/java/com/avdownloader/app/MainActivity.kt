@@ -607,10 +607,11 @@ override fun onStop() {
             val pauseButton = Button(this).apply {
                 text = "Pause"
                 setOnClickListener {
+                    DownloadController.pause(this@MainActivity, id)
                     Toast.makeText(
-                        this@MainActivity,
-                        "PAUSE BUTTON CLICK हुआ",
-                        Toast.LENGTH_LONG
+                       this@MainActivity,
+                       "Pause अनुरोध भेज दिया गया",
+                        Toast.LENGTH_SHORT
                     ).show()
                 }
             }
