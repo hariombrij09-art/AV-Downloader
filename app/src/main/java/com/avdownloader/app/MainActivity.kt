@@ -22,23 +22,65 @@ class MainActivity : AppCompatActivity() {
     private var currentDownloadCategory: String? = null
     private var receiverRegistered = false
     private val displayedStatuses = mutableMapOf<String, String>()
+    private val downloadInfoViews = mutableMapOf<String, TextView>()
+    private val downloadProgressBars = mutableMapOf<String, ProgressBar>()
 
     private val downloadProgressReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
+    override fun onReceive(context: Context?, intent: Intent?) {
 
-            val category = currentDownloadCategory ?: return
+        val category = currentDownloadCategory ?: return
 
-            val id = intent?.getStringExtra("id") ?: return
-            val status = intent.getStringExtra("status") ?: return
+        val id = intent?.getStringExtra("id") ?: return
+        val status = intent.getStringExtra("status") ?: return
+        val fileName = intent.getStringExtra("file_name") ?: return
 
-            val oldStatus = displayedStatuses[id]
+        val downloaded = intent.getLongExtra("downloaded", 0L)
+        val total = intent.getLongExtra("total", -1L)
 
-            if (oldStatus != status) {
-                displayedStatuses[id] = status
-                showDownloadCategory(category)
-            }
+        val oldStatus = displayedStatuses[id]
+
+        if (oldStatus == null) return
+
+        if (oldStatus != status) {
+            showDownloadCategory(category)
+            return
+        }
+
+        val progress = if (total > 0) {
+            (downloaded * 100 / total).toInt().coerceIn(0, 100)
+        } else {
+            0
+        }
+
+        val sizeText = if (total > 0) {
+            "%.1f MB / %.1f MB".format(
+                downloaded / 1048576f,
+                total / 1048576f
+            )
+        } else {
+            "%.1f MB / आकार अज्ञात".format(
+                downloaded / 1048576f
+            )
+        }
+
+        val statusText = when (status) {
+            "Running" -> "डाउनलोड जारी है"
+            "Paused" -> "डाउनलोड रुका हुआ है"
+            "Completed" -> "डाउनलोड पूरा हुआ"
+            "Cancelled" -> "डाउनलोड रद्द किया गया"
+            "Failed" -> "डाउनलोड असफल हुआ"
+            else -> "प्रतीक्षा में है"
+        }
+
+        downloadInfoViews[id]?.text =
+            "$fileName\n\n$statusText\n\n$progress%  •  $sizeText"
+
+        downloadProgressBars[id]?.apply {
+            this.progress = progress
+            isIndeterminate = total <= 0
         }
     }
+}
     
     private val blue = Color.rgb(22, 139, 255)
     private val black = Color.rgb(10, 10, 14)
@@ -497,6 +539,9 @@ override fun onStop() {
     private fun showDownloadCategory(category: String) {
 
     currentDownloadCategory = category
+            displayedStatuses.clear()
+            downloadInfoViews.clear()
+            downloadProgressBars.clear()
 
     content.removeAllViews()
     
@@ -545,6 +590,7 @@ override fun onStop() {
         val status = customPrefs.getString(
             "download_${id}_status", "Pending"
         ) ?: "Pending"
+        displayedStatuses[id] = status
 
         val progress = if (total > 0) {
             (downloaded * 100 / total).toInt().coerceIn(0, 100)
@@ -583,6 +629,7 @@ override fun onStop() {
             textSize = 15f
             setTextColor(white)
         }
+        downloadInfoViews[id] = info
 
         card.addView(info)
 
@@ -607,6 +654,7 @@ override fun onStop() {
                     topMargin = dp(12)
                 }
             )
+            downloadProgressBars[id] = progressBar
         }
 
         val buttonRow = LinearLayout(this).apply {
