@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import android.widget.*
 import android.content.Intent
 import android.app.DownloadManager
+import android.app.AlertDialog
 import android.content.Context
 import androidx.appcompat.app.AppCompatActivity
 import android.net.Uri
@@ -774,7 +775,9 @@ class MainActivity : AppCompatActivity() {
                 status == "Cancelled"
             ) {
                 buttonRow.addView(makeActionButton("Delete") {
-                    deleteCustomDownload(id)
+                    confirmDelete(fileName) {
+                        deleteCustomDownload(id)
+                    }
                 })
             }
 
@@ -989,7 +992,9 @@ class MainActivity : AppCompatActivity() {
 
             legacyButtonRow.addView(
                 makeActionButton("Delete") {
-                    deleteLegacyDownload(manager, id)
+                    confirmDelete(fileName) {
+                        deleteLegacyDownload(manager, id)
+                    }
                 }
             )
 
@@ -1095,6 +1100,24 @@ class MainActivity : AppCompatActivity() {
             message,
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    // Delete Confirmation Dialog
+    private fun confirmDelete(
+        fileName: String,
+        onConfirm: () -> Unit
+    ) {
+
+        AlertDialog.Builder(this)
+            .setTitle("फाइल हटाएँ?")
+            .setMessage(
+                "क्या आप इस फाइल को हटाना चाहते हैं?\n\n$fileName"
+            )
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Delete") { _, _ ->
+                onConfirm()
+            }
+            .show()
     }
 
     // Custom Download MIME Type
