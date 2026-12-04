@@ -15,11 +15,13 @@ import android.webkit.WebChromeClient
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import android.app.AlertDialog
-import android.app.DownloadManager
-import android.content.Context
-import android.os.Environment
+import android.app.ProgressDialog
 import android.webkit.URLUtil
+import android.webkit.CookieManager
+import android.content.Context
 import android.widget.FrameLayout
+import java.net.HttpURLConnection
+import java.net.URL
 
 class BrowserActivity : AppCompatActivity() {
 
@@ -34,6 +36,13 @@ class BrowserActivity : AppCompatActivity() {
         val webView: WebView,
         var title: String = "New Tab",
         var url: String = "https://www.google.com"
+    )
+
+    private data class DownloadPreviewInfo(
+        val fileName: String,
+        val mimeType: String?,
+        val fileSize: Long,
+        val finalUrl: String
     )
 
     private val tabs = mutableListOf<BrowserTab>()
@@ -321,56 +330,333 @@ class BrowserActivity : AppCompatActivity() {
             }
         }
 
-        // Download Listener
-webView.setDownloadListener {
-    url, userAgent, contentDisposition, mimeType, _ ->
+        // Download Listener - पहले Preview दिखाएँ
+        webView.setDownloadListener {
+            url, userAgent, contentDisposition, mimeType, _ ->
 
-    if (!url.startsWith("https://") &&
-        !url.startsWith("http://")) {
+            if (!url.startsWith("https://") &&
+                !url.startsWith("http://")) {
 
-        Toast.makeText(
-            this@BrowserActivity,
-            "यह Download Link समर्थित नहीं है",
-            Toast.LENGTH_SHORT
-        ).show()
+                Toast.makeText(
+                    this@BrowserActivity,
+                    "यह Download Link समर्थित नहीं है",
+                    Toast.LENGTH_SHORT
+                ).show()
 
-        return@setDownloadListener
-    }
+                return@setDownloadListener
+            }
 
-    val fileName = URLUtil.guessFileName(
-        url,
-        contentDisposition,
-        mimeType
-    )
+            showDownloadPreview(
+                url = url,
+                userAgent = userAgent ?: "",
+                contentDisposition = contentDisposition,
+                originalMimeType = mimeType
+            )
+        }
 
-    val downloadId = java.util.UUID.randomUUID().toString()
-
-    val cookie = android.webkit.CookieManager
-        .getInstance()
-        .getCookie(url)
-
-    DownloadController.start(
-        context = this@BrowserActivity,
-        id = downloadId,
-        url = url,
-        fileName = fileName,
-        userAgent = userAgent ?: "",
-        cookie = cookie,
-        mimeType = mimeType
-    )
-
-    Toast.makeText(
-        this@BrowserActivity,
-        "Download शुरू हो गया",
-        Toast.LENGTH_SHORT
-    ).show()
-}
         tabs.add(tab)
         activeTabIndex = tabs.lastIndex
 
         showActiveTab()
 
         webView.loadUrl("https://www.google.com")
+    }
+
+    // Download Preview के लिए सर्वर से जानकारी प्राप्त करना
+    private fun showDownloadPreview(
+        url: String,
+        userAgent: String,
+        contentDisposition: String?,
+        originalMimeType: String?
+    ) {
+
+        val cookie = CookieManager
+            .getInstance()
+            .getCookie(url)
+
+        val progressDialog = ProgressDialog(this).apply {
+            setMessage("फाइल की जानकारी प्राप्त हो रही है...")
+            setCancelable(false)
+            show()
+        }
+
+        Thread {
+
+            val info = fetchDownloadInfo(
+                url = url,
+                userAgent = userAgent,
+                cookie = cookie,
+                contentDisposition = contentDisposition,
+                originalMimeType = originalMimeType
+            )
+
+            runOnUiThread {
+
+                if (isFinishing || isDestroyed) {
+                    progressDialog.dismiss()
+                    return@runOnUiThread
+                }
+
+                progressDialog.dismiss()
+
+                showDownloadPreviewDialog(
+                    info = info,
+                    url = url,
+                    userAgent = userAgent,
+                    cookie = cookie,
+                    originalMimeType = originalMimeType
+                )
+            }
+
+        }.start()
+    }
+
+    // HEAD और जरूरत पड़ने पर Range Request
+    private fun fetchDownloadInfo(
+        url: String,
+        userAgent: String,
+        cookie: String?,
+        contentDisposition: String?,
+        originalMimeType: String?
+    ): DownloadPreviewInfo {
+
+        var fileSize = -1L
+        var responseMimeType = originalMimeType
+        var responseDisposition = contentDisposition
+        var finalUrl = url
+
+        var connection: HttpURLConnection? = null
+
+        try {
+
+            connection = URL(url).openConnection()
+                as HttpURLConnection
+
+            connection.requestMethod = "HEAD"
+            connection.connectTimeout = 15000
+            connection.readTimeout = 15000
+            connection.instanceFollowRedirects = true
+
+            if (userAgent.isNotBlank()) {
+                connection.setRequestProperty(
+                    "User-Agent",
+                    userAgent
+                )
+            }
+
+            if (!cookie.isNullOrBlank()) {
+                connection.setRequestProperty(
+                    "Cookie",
+                    cookie
+                )
+            }
+
+            connection.connect()
+
+            val response = connection.responseCode
+
+            if (response in 200..299) {
+                fileSize = connection.contentLengthLong
+
+                responseMimeType =
+                    connection.contentType ?: responseMimeType
+
+                responseDisposition =
+                    connection.getHeaderField("Content-Disposition")
+                        ?: responseDisposition
+
+                finalUrl = connection.url.toString()
+            }
+
+        } catch (_: Exception) {
+            // HEAD असफल होने पर Range Request आजमाएँ
+        } finally {
+            connection?.disconnect()
+        }
+
+        // HEAD से साइज न मिले तो एक-byte Range Request
+        if (fileSize < 0L) {
+
+            connection = null
+
+            try {
+
+                connection = URL(url).openConnection()
+                    as HttpURLConnection
+
+                connection.requestMethod = "GET"
+                connection.connectTimeout = 15000
+                connection.readTimeout = 15000
+                connection.instanceFollowRedirects = true
+
+                connection.setRequestProperty(
+                    "Range",
+                    "bytes=0-0"
+                )
+
+                if (userAgent.isNotBlank()) {
+                    connection.setRequestProperty(
+                        "User-Agent",
+                        userAgent
+                    )
+                }
+
+                if (!cookie.isNullOrBlank()) {
+                    connection.setRequestProperty(
+                        "Cookie",
+                        cookie
+                    )
+                }
+
+                connection.connect()
+
+                val response = connection.responseCode
+
+                if (response in 200..299) {
+
+                    val contentRange =
+                        connection.getHeaderField("Content-Range")
+
+                    val rangeSize = contentRange
+                        ?.substringAfterLast("/")
+                        ?.toLongOrNull()
+
+                    fileSize = when {
+                        rangeSize != null -> rangeSize
+                        response == HttpURLConnection.HTTP_OK ->
+                            connection.contentLengthLong
+                        else -> connection.contentLengthLong
+                    }
+
+                    responseMimeType =
+                        connection.contentType ?: responseMimeType
+
+                    responseDisposition =
+                        connection.getHeaderField("Content-Disposition")
+                            ?: responseDisposition
+
+                    finalUrl = connection.url.toString()
+
+                    try {
+                        connection.inputStream.close()
+                    } catch (_: Exception) {
+                    }
+                }
+
+            } catch (_: Exception) {
+                // जानकारी उपलब्ध न होने पर Unknown दिखाएँ
+            } finally {
+                connection?.disconnect()
+            }
+        }
+
+        val fileName = URLUtil.guessFileName(
+            finalUrl,
+            responseDisposition,
+            responseMimeType
+        )
+
+        return DownloadPreviewInfo(
+            fileName = fileName,
+            mimeType = responseMimeType,
+            fileSize = fileSize,
+            finalUrl = finalUrl
+        )
+    }
+
+    // Preview Dialog
+    private fun showDownloadPreviewDialog(
+        info: DownloadPreviewInfo,
+        url: String,
+        userAgent: String,
+        cookie: String?,
+        originalMimeType: String?
+    ) {
+
+        val extension = info.fileName
+            .substringAfterLast(".", "")
+            .lowercase()
+
+        val fileType = when (extension) {
+            "mp4", "mkv", "webm", "3gp", "avi", "mov" ->
+                "Video"
+            "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus" ->
+                "Audio"
+            else -> "Other File"
+        }
+
+        val sizeText = if (info.fileSize >= 0L) {
+            formatFileSize(info.fileSize)
+        } else {
+            "Unknown"
+        }
+
+        val message = """
+            File Name:
+            ${info.fileName}
+
+            File Size:
+            $sizeText
+
+            File Type:
+            $fileType
+
+            MIME Type:
+            ${info.mimeType ?: "Unknown"}
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("Download Preview")
+            .setMessage(message)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Download") { _, _ ->
+
+                val downloadId =
+                    java.util.UUID.randomUUID().toString()
+
+                DownloadController.start(
+                    context = this@BrowserActivity,
+                    id = downloadId,
+                    url = url,
+                    fileName = info.fileName,
+                    userAgent = userAgent,
+                    cookie = cookie,
+                    mimeType = info.mimeType ?: originalMimeType
+                )
+
+                Toast.makeText(
+                    this@BrowserActivity,
+                    "Download शुरू हो गया",
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            .show()
+    }
+
+    // फाइल साइज को पढ़ने योग्य बनाना
+    private fun formatFileSize(bytes: Long): String {
+
+        if (bytes < 0L) return "Unknown"
+        if (bytes == 0L) return "0 B"
+
+        val units = arrayOf(
+            "B", "KB", "MB", "GB", "TB"
+        )
+
+        var size = bytes.toDouble()
+        var unitIndex = 0
+
+        while (size >= 1024 && unitIndex < units.lastIndex) {
+            size /= 1024
+            unitIndex++
+        }
+
+        return String.format(
+            java.util.Locale.US,
+            "%.2f %s",
+            size,
+            units[unitIndex]
+        )
     }
 
     // डाउनलोड फोल्डर पहचानना
@@ -397,7 +683,7 @@ webView.setDownloadListener {
             extension in audioExtensions ->
                 "AV Downloader/AV Downloader Audio/$fileName"
 
-                        else ->
+            else ->
                 "AV Downloader/AV Downloader Other/$fileName"
         }
     }
@@ -430,205 +716,205 @@ webView.setDownloadListener {
     }
 
     // सभी टैब की Preview Grid
-private fun showTabsList() {
+    private fun showTabsList() {
 
-    if (tabs.isEmpty()) return
+        if (tabs.isEmpty()) return
 
-    val dialog = AlertDialog.Builder(this)
-        .setTitle("Open Tabs (${tabs.size})")
-        .create()
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Open Tabs (${tabs.size})")
+            .create()
 
-    val grid = GridLayout(this).apply {
-        columnCount = 2
-        setPadding(dp(8), dp(8), dp(8), dp(8))
-        setBackgroundColor(Color.rgb(18, 18, 24))
-    }
+        val grid = GridLayout(this).apply {
+            columnCount = 2
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setBackgroundColor(Color.rgb(18, 18, 24))
+        }
 
-    val scroll = ScrollView(this)
-    scroll.addView(grid)
+        val scroll = ScrollView(this)
+        scroll.addView(grid)
 
-    dialog.setView(scroll)
-    dialog.setOnDismissListener {
-    isTabSwitcherOpen = false
-    }
-    dialog.show()
-    isTabSwitcherOpen = true
+        dialog.setView(scroll)
+        dialog.setOnDismissListener {
+            isTabSwitcherOpen = false
+        }
+        dialog.show()
+        isTabSwitcherOpen = true
 
-    // टैब कार्ड को उसी विंडो में अपडेट करना
-    fun refreshTabs() {
+        // टैब कार्ड को उसी विंडो में अपडेट करना
+        fun refreshTabs() {
 
-        grid.removeAllViews()
-        dialog.setTitle("Open Tabs (${tabs.size})")
+            grid.removeAllViews()
+            dialog.setTitle("Open Tabs (${tabs.size})")
 
-        tabs.toList().forEach { tab ->
+            tabs.toList().forEach { tab ->
 
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(7), dp(7), dp(7), dp(7))
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(7), dp(7), dp(7), dp(7))
 
-                background = rounded(
-                    if (tab === activeTab) {
-                        Color.rgb(38, 65, 95)
-                    } else {
-                        Color.rgb(42, 42, 52)
-                    },
-                    12
-                )
-            }
-
-            val previewFrame = FrameLayout(this)
-
-            val preview = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.rgb(55, 55, 65))
-            }
-
-            try {
-                val webView = tab.webView
-
-                if (webView.width > 0 && webView.height > 0) {
-
-                    val bitmap = android.graphics.Bitmap.createBitmap(
-                        360,
-                        220,
-                        android.graphics.Bitmap.Config.ARGB_8888
+                    background = rounded(
+                        if (tab === activeTab) {
+                            Color.rgb(38, 65, 95)
+                        } else {
+                            Color.rgb(42, 42, 52)
+                        },
+                        12
                     )
-
-                    val canvas = android.graphics.Canvas(bitmap)
-
-                    canvas.scale(
-                        360f / webView.width,
-                        220f / webView.height
-                    )
-
-                    webView.draw(canvas)
-                    preview.setImageBitmap(bitmap)
                 }
-            } catch (_: Exception) {
-            }
 
-            previewFrame.addView(
-                preview,
-                FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(115)
+                val previewFrame = FrameLayout(this)
+
+                val preview = ImageView(this).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(Color.rgb(55, 55, 65))
+                }
+
+                try {
+                    val webView = tab.webView
+
+                    if (webView.width > 0 && webView.height > 0) {
+
+                        val bitmap = android.graphics.Bitmap.createBitmap(
+                            360,
+                            220,
+                            android.graphics.Bitmap.Config.ARGB_8888
+                        )
+
+                        val canvas = android.graphics.Canvas(bitmap)
+
+                        canvas.scale(
+                            360f / webView.width,
+                            220f / webView.height
+                        )
+
+                        webView.draw(canvas)
+                        preview.setImageBitmap(bitmap)
+                    }
+                } catch (_: Exception) {
+                }
+
+                previewFrame.addView(
+                    preview,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(115)
+                    )
                 )
-            )
 
-            val close = TextView(this).apply {
-                text = "×"
-                textSize = 23f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = rounded(Color.rgb(30, 30, 35), 30)
+                val close = TextView(this).apply {
+                    text = "×"
+                    textSize = 23f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    background = rounded(Color.rgb(30, 30, 35), 30)
 
-                setOnClickListener {
+                    setOnClickListener {
+
+                        val index = tabs.indexOf(tab)
+
+                        if (index >= 0) {
+                            closeTab(index)
+                            refreshTabs()
+                        }
+                    }
+                }
+
+                previewFrame.addView(
+                    close,
+                    FrameLayout.LayoutParams(
+                        dp(32),
+                        dp(32),
+                        Gravity.END or Gravity.TOP
+                    )
+                )
+
+                card.addView(
+                    previewFrame,
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        dp(115)
+                    )
+                )
+
+                val title = TextView(this).apply {
+                    text = tab.title
+                    textSize = 13f
+                    setTextColor(Color.WHITE)
+                    maxLines = 1
+                    setPadding(dp(4), dp(9), dp(4), dp(4))
+                }
+
+                card.addView(title)
+
+                val url = TextView(this).apply {
+                    text = tab.url
+                    textSize = 10f
+                    setTextColor(Color.LTGRAY)
+                    maxLines = 1
+                    setPadding(dp(4), 0, dp(4), dp(5))
+                }
+
+                card.addView(url)
+
+                card.setOnClickListener {
 
                     val index = tabs.indexOf(tab)
 
                     if (index >= 0) {
-                        closeTab(index)
-                        refreshTabs()
+                        activeTabIndex = index
+                        showActiveTab()
                     }
-                }
-            }
 
-            previewFrame.addView(
-                close,
-                FrameLayout.LayoutParams(
-                    dp(32),
-                    dp(32),
-                    Gravity.END or Gravity.TOP
-                )
-            )
-
-            card.addView(
-                previewFrame,
-                LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    dp(115)
-                )
-            )
-
-            val title = TextView(this).apply {
-                text = tab.title
-                textSize = 13f
-                setTextColor(Color.WHITE)
-                maxLines = 1
-                setPadding(dp(4), dp(9), dp(4), dp(4))
-            }
-
-            card.addView(title)
-
-            val url = TextView(this).apply {
-                text = tab.url
-                textSize = 10f
-                setTextColor(Color.LTGRAY)
-                maxLines = 1
-                setPadding(dp(4), 0, dp(4), dp(5))
-            }
-
-            card.addView(url)
-
-            card.setOnClickListener {
-
-                val index = tabs.indexOf(tab)
-
-                if (index >= 0) {
-                    activeTabIndex = index
-                    showActiveTab()
+                    dialog.dismiss()
                 }
 
-                dialog.dismiss()
-            }
+                val params = GridLayout.LayoutParams().apply {
+                    width = 0
+                    height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    columnSpec = GridLayout.spec(
+                        GridLayout.UNDEFINED,
+                        1f
+                    )
+                    setMargins(dp(5), dp(5), dp(5), dp(5))
+                }
 
-            val params = GridLayout.LayoutParams().apply {
-                width = 0
-                height = ViewGroup.LayoutParams.WRAP_CONTENT
-                columnSpec = GridLayout.spec(
-                    GridLayout.UNDEFINED,
-                    1f
-                )
-                setMargins(dp(5), dp(5), dp(5), dp(5))
+                grid.addView(card, params)
             }
-
-            grid.addView(card, params)
         }
-    }
 
-    refreshTabs()
-}
+        refreshTabs()
+    }
 
     // टैब बंद करना
-private fun closeTab(index: Int) {
+    private fun closeTab(index: Int) {
 
-    if (index !in tabs.indices) return
+        if (index !in tabs.indices) return
 
-    val closingTab = tabs[index]
+        val closingTab = tabs[index]
 
-    webContainer.removeView(closingTab.webView)
+        webContainer.removeView(closingTab.webView)
 
-    closingTab.webView.stopLoading()
-    closingTab.webView.removeAllViews()
-    closingTab.webView.destroy()
+        closingTab.webView.stopLoading()
+        closingTab.webView.removeAllViews()
+        closingTab.webView.destroy()
 
-    tabs.removeAt(index)
+        tabs.removeAt(index)
 
-    if (tabs.isEmpty()) {
-        createNewTab()
-        return
+        if (tabs.isEmpty()) {
+            createNewTab()
+            return
+        }
+
+        if (index < activeTabIndex) {
+            activeTabIndex--
+        } else if (index == activeTabIndex) {
+            activeTabIndex = minOf(index, tabs.lastIndex)
+        }
+
+        if (!isTabSwitcherOpen) {
+            showActiveTab()
+        }
     }
-
-    if (index < activeTabIndex) {
-        activeTabIndex--
-    } else if (index == activeTabIndex) {
-        activeTabIndex = minOf(index, tabs.lastIndex)
-    }
-
-    if (!isTabSwitcherOpen) {
-        showActiveTab()
-    }
-}
 
     // Browser से MainActivity पर जाना
     private fun openMainTab(tab: String) {
